@@ -29,7 +29,7 @@
   >
     <div
       class="gfont-[Quicksand] bg-[#fff4fa] text-[#6b2d5c]"
-      wf-onattach="post('life.init')"
+      wf-onattach="(post('life.init'), post('theme.init'))"
       wf-ondetach="(rawctrls.life.musicPlace = null, post('audio.stop'))"
     >
       <div
@@ -72,16 +72,24 @@
                 secret</span
               >
             </div>
-            <div class="hidden w-64 items-center justify-end gap-2 md:flex">
+            <div class="flex w-auto items-center justify-end gap-2 md:w-64">
               <button
-                class="flex max-w-40 items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white px-3 py-1 gfont-[Fredoka] text-xs uppercase tracking-wider text-[#a67a98] hover:border-[#ff8cc6] hover:text-[#ff5fa8]"
+                class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#f6c6de] bg-white text-[#a67a98] hover:border-[#ff8cc6] hover:text-[#ff5fa8]"
+                wf-onclick="post('theme.toggle')"
+                wf-title="'Switch to ' + (state.theme.dark ? 'light' : 'dark') + ' mode'"
+                value=""
+              >
+                <i class="nf" wf-class="{{state.theme.dark ? 'nf-fa-sun' : 'nf-fa-moon'}}"></i>
+              </button>
+              <button
+                class="hidden max-w-40 items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white px-3 py-1 gfont-[Fredoka] text-xs uppercase tracking-wider text-[#a67a98] hover:border-[#ff8cc6] hover:text-[#ff5fa8] md:flex"
                 wf-onclick="post('life.toLauncher')"
                 value=""
               >
                 <i class="nf nf-fa-bookmark"></i
                 ><span class="truncate">{{state.life.saveName}}</span></button
               ><span
-                class="flex items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white px-3 py-1 gfont-[Fredoka] text-xs uppercase tracking-wider text-[#a67a98] max-w-40 truncate"
+                class="hidden items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white px-3 py-1 gfont-[Fredoka] text-xs uppercase tracking-wider text-[#a67a98] max-w-40 truncate md:flex"
                 ><span
                   class="size-2 shrink-0 rounded-full"
                   wf-class="{{state.life.linked ? 'bg-[#5fd6a4] shadow-[0_0_6px_#5fd6a4]' : 'bg-[#ffb3c7]'}}"

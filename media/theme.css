@@ -1,0 +1,98 @@
+/* In-app dark theme. Loaded by controllers/Theme.js and scoped to html.dark. */
+
+html.dark {
+  color-scheme: dark;
+  background: #120d16;
+}
+
+html.dark body {
+  background-color: #120d16 !important;
+}
+
+/* Page surfaces */
+html.dark [class~="bg-[#fff4fa]"] { background-color: #17101b !important; }
+html.dark [class~="bg-[#fff8fc]"],
+html.dark [class~="bg-[#fffafc]"],
+html.dark [class~="bg-[#fffaf3]"],
+html.dark [class~="bg-white"],
+html.dark [class~="bg-white/95"],
+html.dark [class~="bg-white/90"],
+html.dark [class~="bg-white/85"],
+html.dark [class~="bg-white/70"],
+html.dark [class~="bg-white/50"] { background-color: #241a29 !important; }
+
+html.dark [class~="bg-[#fff0f7]"],
+html.dark [class~="bg-[#ffe6f2]"],
+html.dark [class~="bg-[#fffafc]"] { background-color: #2a1f2e !important; }
+html.dark [class~="bg-[#ffd6ea]"],
+html.dark [class~="bg-[#ffe3f1]"] { background-color: #3a2434 !important; }
+html.dark [class~="bg-[#f6e3ee]"] { background-color: #3a2a40 !important; }
+html.dark [class~="bg-[#ffd1e8]"],
+html.dark [class~="bg-[#ffb3c7]"],
+html.dark [class~="bg-[#ffb3d6]"] { background-color: #4a2a3a !important; }
+
+html.dark [class~="bg-[#f1f8ff]"],
+html.dark [class~="bg-[#f1f6ff]"],
+html.dark [class~="bg-[#f5faff]"],
+html.dark [class~="bg-[#f1f6ff]/80"] { background-color: #1e2530 !important; }
+html.dark [class~="bg-[#f6f2ff]"],
+html.dark [class~="bg-[#ede6ff]"],
+html.dark [class~="bg-[#faf7ff]"] { background-color: #2b2438 !important; }
+html.dark [class~="bg-[#effcf6]"] { background-color: #1e2b25 !important; }
+html.dark [class~="bg-[#f3eef2]"] { background-color: #2a222b !important; }
+html.dark [class~="bg-[#bcdcff]"],
+html.dark [class~="bg-[#dcecff]"] { background-color: #2a3a4a !important; }
+
+/* Keep accent fills bright, but give them a slightly darker edge. */
+html.dark [class~="bg-[#6b2d5c]"],
+html.dark [class~="bg-[#2a1530]"] { background-color: #241521 !important; }
+
+/* Text */
+html.dark [class~="text-[#6b2d5c]"] { color: #f6e3ee !important; }
+html.dark [class~="text-[#a67a98]"] { color: #c9b3c9 !important; }
+html.dark [class~="text-[#c9a6bd]"] { color: #b9a2b9 !important; }
+html.dark [class~="text-[#8a5b7c]"],
+html.dark [class~="text-[#8a6a8f]"],
+html.dark [class~="text-[#c7a3c4]"] { color: #d4c0d4 !important; }
+html.dark [class~="text-[#d4b3c8]"] { color: #e0cbe0 !important; }
+html.dark [class~="text-[#b9cde3]"] { color: #c9d9ea !important; }
+html.dark [class~="text-[#e0569b]"],
+html.dark [class~="text-[#e5709a]"] { color: #ff9fd0 !important; }
+html.dark [class~="text-[#b0569b]"] { color: #ffb3d6 !important; }
+html.dark [class~="text-[#e05a7a]"] { color: #ff9fb0 !important; }
+html.dark [class~="text-[#8f73e6]"],
+html.dark [class~="text-[#7a5fd0]"] { color: #b9a2ff !important; }
+html.dark [class~="text-[#c9b8f0]"],
+html.dark [class~="text-[#cbbdf5]"] { color: #d6c8ff !important; }
+html.dark [class~="text-[#6fc9a2]"],
+html.dark [class~="text-[#9fe5c6]"] { color: #b9f0d9 !important; }
+
+/* Borders */
+html.dark [class~="border-[#f6c6de]"],
+html.dark [class~="border-[#ffd1e8]"] { border-color: #4a3550 !important; }
+html.dark [class~="border-[#bcdcff]"],
+html.dark [class~="border-[#dcecff]"] { border-color: #3a4a5a !important; }
+html.dark [class~="border-[#e2d6ff]"] { border-color: #4a4060 !important; }
+html.dark [class~="border-white"] { border-color: #3a2a40 !important; }
+
+/* Light gradient surfaces */
+html.dark [class~="from-[#ffeaf5]"],
+html.dark [class~="from-[#fff0f7]"],
+html.dark [class~="from-[#ffd6ea]"],
+html.dark [class~="to-[#f1f8ff]"],
+html.dark [class~="to-[#f1f6ff]"],
+html.dark [class~="to-[#d6ebff]"],
+html.dark [class~="to-[#ffd6ea]"] {
+  background-image: none !important;
+  background-color: #241a29 !important;
+}
+
+/* The paper pattern would stay pale behind the dark surfaces. */
+html.dark [style*="pattern.svg"] {
+  background-image: none !important;
+}
+
+/* Keep scrollbars and form controls in the dark palette. */
+html.dark * {
+  scrollbar-color: #4a3550 #241a29;
+}
