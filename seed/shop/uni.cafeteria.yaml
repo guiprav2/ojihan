@@ -1,0 +1,24 @@
+- id: curry
+  name: Curry rice
+  price: 450
+  kind: food
+  energy: 15
+  minutes: 30
+- id: katsudon
+  name: Katsudon
+  price: 520
+  kind: food
+  energy: 18
+  minutes: 30
+- id: udon
+  name: Kitsune udon
+  price: 380
+  kind: food
+  energy: 12
+  minutes: 20
+- id: canned_tea
+  name: Canned milk tea
+  price: 130
+  kind: drink
+  energy: 3
+  minutes: 5

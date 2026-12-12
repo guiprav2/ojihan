@@ -1,0 +1,8 @@
+name: "Photography club room"
+area: uni
+kind: campus
+icon: nf-fa-camera
+hours: '10:00-21:00'
+blurb: "Cameras, a sagging sofa, a lockable door"
+description: "A cramped club room with a darkroom curtain, a sagging sofa and a door that locks from the inside."
+exits: [uni.courtyard]

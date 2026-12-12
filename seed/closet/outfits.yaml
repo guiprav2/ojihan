@@ -1,0 +1,42 @@
+- id: hoodie
+  name: Oversized pink hoodie
+  icon: nf-md-tshirt_crew
+  vibe: Soft and sleepy, thigh-high socks peeking out under the hem
+  tags:
+  - cozy
+  - campus
+- id: schoolboy
+  name: Sweater vest and shorts
+  icon: nf-md-tie
+  vibe: A preppy cardigan over a white shirt, pleated shorts, knee socks
+  tags:
+  - campus
+  - cute
+- id: skirt
+  name: Pleated skirt and striped socks
+  icon: nf-md-human_female_dance
+  vibe: Pink-and-white thigh-highs, a cropped sweater, a bow in the hair
+  tags:
+  - femboy
+  - cute
+- id: dress
+  name: Little black dress
+  icon: nf-md-hanger
+  vibe: Short and fitted, sheer tights and a choker, for nights out
+  tags:
+  - night
+  - sexy
+- id: maid
+  name: Maid dress
+  icon: nf-md-bow_tie
+  vibe: A frilly apron, cat-ear headband and white stockings
+  tags:
+  - cosplay
+  - sexy
+- id: jeans
+  name: Boyfriend jeans and a crop top
+  icon: nf-md-tshirt_v
+  vibe: Casual, a sliver of tummy, hoop earrings
+  tags:
+  - casual
+  - town

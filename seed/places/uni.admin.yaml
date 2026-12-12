@@ -1,0 +1,8 @@
+name: "Student affairs office"
+area: uni
+kind: office
+icon: nf-fa-file_signature
+hours: '09:00-17:00'
+blurb: "Forms, stamps, tuition reminders"
+description: "A counter, a queue ticket machine and staff who know exactly how late your tuition is."
+exits: [uni.courtyard]

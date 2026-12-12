@@ -1,0 +1,16 @@
+# What engine actions cost or give (energy and grades are 0–100).
+acts:
+  sleep: { label: Sleep until morning, icon: nf-md-sleep, until: '07:00', energy: 100 }
+  nap: { label: Take a nap, icon: nf-md-power_sleep, minutes: 60, energy: 25 }
+  makeup: { label: Do my makeup, icon: nf-md-lipstick, minutes: 30, charm: 4, daily: true }
+  selfie: { label: Take a cute selfie, icon: nf-fa-camera, minutes: 10, charm: 1, daily: true }
+  shower: { label: Take a shower, icon: nf-fa-shower, minutes: 20, energy: 5 }
+  eat: { label: Eat something, icon: nf-md-noodles, minutes: 20, energy: 12 }
+  attend: { label: Attend class, icon: nf-fa-chalkboard_user, class: true, energy: -10, grades: 3 }
+  study: { label: Study, icon: nf-fa-book_open, minutes: 60, energy: -6, grades: 2 }
+  lunch: { label: Curry lunch, icon: nf-md-food_variant, minutes: 30, energy: 15, cost: 450 }
+  rest: { label: Lie down for a bit, icon: nf-md-bed, minutes: 45, energy: 20 }
+  snack: { label: Grab a snack, icon: nf-md-food_croissant, minutes: 5, energy: 8, cost: 300 }
+  latte: { label: Order a latte, icon: nf-fa-mug_saucer, minutes: 20, energy: 8, cost: 650 }
+  drink: { label: Buy a drink, icon: nf-md-glass_cocktail, minutes: 15, energy: -3, price: drink }
+  dance: { label: Dance, icon: nf-md-music, minutes: 30, energy: -10, charm: 2 }

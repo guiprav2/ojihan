@@ -1,0 +1,9 @@
+name: "Library"
+area: uni
+kind: campus
+icon: nf-fa-book
+hours: '08:30-21:00'
+blurb: "Quiet, warm, and full of hiding places"
+description: "Four floors of stacks, study carrels and the hum of laptops. The top floor stacks are famously deserted."
+acts: [study]
+exits: [uni.courtyard]

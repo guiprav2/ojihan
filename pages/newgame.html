@@ -1,0 +1,296 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>New game · Ojihan</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      class="gfont-[Quicksand] bg-[#fff4fa] text-[#6b2d5c]"
+      wf-onattach="post('newGame.init')"
+    >
+      <div
+        class="flex min-h-dvh flex-col items-center px-6 py-10"
+        style="
+          background-image: url('../media/pattern.svg');
+          background-size: 180px 180px;
+        "
+      >
+        <header class="flex w-full max-w-3xl items-center gap-3">
+          <button
+            class="flex size-10 items-center justify-center rounded-full border-2 border-[#f6c6de] bg-white text-[#a67a98] hover:border-[#ff8cc6] hover:text-[#ff5fa8]"
+            wf-onclick="post('newGame.back')"
+            value=""
+          >
+            <i class="nf nf-fa-arrow_left"></i>
+          </button>
+          <h1
+            class="gfont-[Pacifico] text-4xl text-[#ff5fa8] drop-shadow-[2px_2px_0_#ffd6ea]"
+          >
+            A brand new me
+          </h1>
+        </header>
+        <div
+          class="mt-6 flex w-full max-w-3xl flex-col gap-5 rounded-[2rem] border-4 border-white bg-white/90 p-6 shadow-[0_24px_60px_-24px_rgba(255,95,168,0.6)]"
+        >
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <label class="flex flex-col gap-1.5"
+              ><span
+                class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                >Name</span
+              ><input
+                class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+                wf-value="state.newGame.name"
+                value="" /></label
+            ><label class="flex flex-col gap-1.5"
+              ><span
+                class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                >Full name</span
+              ><input
+                class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+                wf-value="state.newGame.fullName"
+                value="" /></label
+            ><label class="flex flex-col gap-1.5"
+              ><span
+                class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                >Age (18+)</span
+              ><input
+                type="number"
+                min="18"
+                class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+                wf-value="state.newGame.age"
+                value="" /></label
+            ><label class="flex flex-col gap-1.5"
+              ><span
+                class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                >Pronouns</span
+              ><input
+                class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+                wf-value="state.newGame.pronouns"
+                value=""
+            /></label>
+          </div>
+          <label class="flex flex-col gap-1.5"
+            ><span
+              class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+              >Major</span
+            ><input
+              class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+              wf-value="state.newGame.major"
+              value="" /></label
+          ><label class="flex flex-col gap-1.5"
+            ><span
+              class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+              >How he looks</span
+            ><textarea
+              rows="3"
+              class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1] resize-y"
+              value="{{state.newGame.appearance}}"
+            >
+{{state.newGame.appearance}}</textarea
+            >
+          </label>
+          <div
+            class="flex gap-5 rounded-3xl border-2 border-dashed border-[#f6c6de] bg-[#fff8fc] p-4"
+          >
+            <div
+              class="relative flex aspect-[3/4] w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-gradient-to-br from-[#ffd6ea] to-[#d6ebff] shadow-[0_0_0_2px_#ff8cc6]"
+            >
+              <img
+                class="absolute inset-0 size-full object-cover object-[50%_15%]"
+                wf-if="state.newGame.portrait"
+                wf-src="state.newGame.portrait"
+              />
+              <div
+                class="flex flex-col items-center gap-1 px-3 text-center text-[#ff5fa8]"
+                wf-if="!state.newGame.portrait"
+              >
+                <i class="nf nf-md-face_woman_shimmer text-4xl"></i
+                ><span class="text-xs">No portrait yet</span>
+              </div>
+              <button
+                class="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-white/90 text-sm text-[#a67a98] hover:text-[#e5709a]"
+                wf-if="state.newGame.portrait"
+                wf-onclick="post('newGame.clearPortrait')"
+                wf-title="'Remove'"
+                value=""
+              >
+                <i class="nf nf-fa-xmark"></i>
+              </button>
+            </div>
+            <div class="flex min-w-0 flex-1 flex-col gap-3">
+              <div class="flex flex-col gap-0.5">
+                <span
+                  class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                  >His portrait</span
+                ><span class="text-xs text-[#c9a6bd]"
+                  >Upload your own, or generate from "How he looks" until one
+                  feels like him. It can't be changed once the game
+                  starts.</span
+                >
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="portrait_upload"
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  wf-onchange="post('newGame.upload', event)"
+                  value=""
+                /><button
+                  class="flex items-center gap-1.5 rounded-full border-2 border-[#bcdcff] bg-white px-3 py-1.5 gfont-[Fredoka] text-sm font-semibold text-[#5aa9f0] hover:bg-[#f1f8ff]"
+                  wf-onclick="post('newGame.pickFile')"
+                  value=""
+                >
+                  <i class="nf nf-fa-upload"></i>Upload</button
+                ><span class="px-1 text-xs text-[#c9a6bd]">or generate</span
+                ><button
+                  class="flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-3 py-1.5 gfont-[Fredoka] text-sm font-semibold text-white hover:scale-105 disabled:opacity-40"
+                  wf-onclick="post('newGame.generate', 1)"
+                  wf-disabled="state.newGame.generating"
+                  value=""
+                >
+                  <i class="nf nf-fa-wand_magic_sparkles"></i>1</button
+                ><button
+                  class="flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-3 py-1.5 gfont-[Fredoka] text-sm font-semibold text-white hover:scale-105 disabled:opacity-40"
+                  wf-onclick="post('newGame.generate', 2)"
+                  wf-disabled="state.newGame.generating"
+                  value=""
+                >
+                  <i class="nf nf-fa-wand_magic_sparkles"></i>2</button
+                ><button
+                  class="flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-3 py-1.5 gfont-[Fredoka] text-sm font-semibold text-white hover:scale-105 disabled:opacity-40"
+                  wf-onclick="post('newGame.generate', 4)"
+                  wf-disabled="state.newGame.generating"
+                  value=""
+                >
+                  <i class="nf nf-fa-wand_magic_sparkles"></i>4</button
+                ><span
+                  class="flex items-center gap-2 text-sm text-[#a67a98] max-w-56 truncate"
+                  wf-if="state.newGame.generating"
+                  ><span
+                    class="size-4 shrink-0 animate-spin rounded-full border-2 border-transparent border-r-[#8fc9ff] border-t-[#ff8cc6]"
+                  ></span
+                  >Drawing {{state.newGame.generating}}…</span
+                >
+              </div>
+              <p
+                class="text-sm text-[#e5709a] max-h-10 overflow-hidden line-clamp-2"
+                wf-if="state.newGame.genError"
+              >
+                {{state.newGame.genError}}
+              </p>
+              <div
+                class="grid grid-cols-4 gap-2"
+                wf-if="state.newGame.candidates.length"
+              >
+                <button
+                  class="relative overflow-hidden rounded-xl border-2 transition hover:-translate-y-0.5 border-transparent"
+                  wf-map="c of state.newGame.candidates"
+                  wf-onclick="post('newGame.choose', c.i)"
+                  wf-class="{{replaces border-transparent: c.chosen ? 'border-[#ff5fa8] shadow-[0_0_0_3px_#ffe3f1]' : 'border-transparent'}}"
+                  value=""
+                >
+                  <img
+                    class="aspect-[3/4] w-full object-cover object-[50%_15%]"
+                    wf-src="c.src"
+                  /><span
+                    class="absolute left-1.5 top-1.5 rounded-full bg-[#ff5fa8] px-1.5 text-[10px] font-bold uppercase text-white"
+                    wf-if="c.chosen"
+                    >Me</span
+                  >
+                </button>
+              </div>
+            </div>
+          </div>
+          <label class="flex flex-col gap-1.5"
+            ><span
+              class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+              >Who he is</span
+            ><textarea
+              rows="2"
+              class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1] resize-y"
+              value="{{state.newGame.personality}}"
+            >
+{{state.newGame.personality}}</textarea
+            ></label
+          ><label class="flex flex-col gap-1.5"
+            ><span
+              class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+              >The story (the meta-NPC follows this)</span
+            ><textarea
+              rows="7"
+              class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1] resize-y text-sm"
+              value="{{state.newGame.brief}}"
+            >
+{{state.newGame.brief}}</textarea
+            ></label
+          ><label class="flex flex-col gap-1.5"
+            ><span
+              class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+              >Rules for every character</span
+            ><textarea
+              rows="6"
+              class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1] resize-y text-sm"
+              value="{{state.newGame.guidelines}}"
+            >
+{{state.newGame.guidelines}}</textarea
+            >
+          </label>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="flex min-w-0 flex-1 flex-col gap-1.5"
+              ><span
+                class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.25em] text-[#a67a98]"
+                >Save name</span
+              ><input
+                class="rounded-2xl border-2 border-[#f6c6de] bg-white px-3 py-2 outline-none focus:border-[#ff8cc6] focus:shadow-[0_0_0_4px_#ffe3f1]"
+                wf-value="state.newGame.saveName"
+                wf-placeholder="(state.newGame.name || 'Yuki') + '\'s secret life'"
+                value="" /></label
+            ><button
+              class="flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-7 py-2.5 gfont-[Fredoka] text-lg font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,168,0.9)] transition hover:scale-105 disabled:opacity-40"
+              wf-onclick="post('newGame.start')"
+              wf-disabled="state.newGame.busy"
+              value=""
+            >
+              <i class="nf nf-fa-heart"></i>Start my new life
+            </button>
+          </div>
+          <p
+            class="text-sm text-[#e5709a] max-w-full truncate"
+            wf-if="state.newGame.error"
+          >
+            {{state.newGame.error}}
+          </p>
+          <p class="text-xs text-[#c9a6bd]">
+            Nobody exists yet: everyone he meets is brought to life by the
+            meta-NPC the first time they cross paths, and remembered from then
+            on.
+          </p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

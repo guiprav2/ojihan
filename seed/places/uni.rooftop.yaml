@@ -1,0 +1,8 @@
+name: "Rooftop"
+area: uni
+kind: campus
+icon: nf-md-weather_sunset
+hours: '10:00-18:00'
+blurb: "Officially closed. Never locked."
+description: "A fenced rooftop with a view of the whole town. The door says \"No entry\"; the lock has been broken for years."
+exits: [uni.courtyard]

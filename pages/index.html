@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Ojihan ♡</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      class="gfont-[Quicksand] bg-[#fff4fa] text-[#6b2d5c]"
+      wf-onattach="post('saves.init')"
+    >
+      <div
+        class="flex min-h-dvh flex-col items-center px-6 py-14"
+        style="
+          background-image: url('../media/pattern.svg');
+          background-size: 180px 180px;
+        "
+      >
+        <header class="flex flex-col items-center gap-1 text-center">
+          <span
+            class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.4em] text-[#ff5fa8]"
+            >♡ a femboy's little secret ♡</span
+          >
+          <div class="flex items-center gap-3">
+            <i class="nf nf-fa-heart text-2xl text-[#8fc9ff]"></i>
+            <h1
+              class="gfont-[Pacifico] text-7xl text-[#ff5fa8] drop-shadow-[3px_3px_0_#ffd6ea]"
+            >
+              Ojihan
+            </h1>
+            <i class="nf nf-fa-heart text-2xl text-[#ff8cc6]"></i>
+          </div>
+          <span class="gfont-[Mochiy_Pop_One] text-lg text-[#b9a2ff]"
+            >おじはん</span
+          >
+          <p class="mt-2 max-w-md text-sm text-[#a67a98]">
+            Eighteen, pretty, broke, and very good at making older men open
+            their wallets.
+          </p>
+        </header>
+        <button
+          class="mt-10 flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-8 py-3 gfont-[Fredoka] text-lg font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,168,0.9)] transition hover:scale-105"
+          wf-onclick="post('saves.newGame')"
+          value=""
+        >
+          <i class="nf nf-fa-wand_magic_sparkles"></i>New game
+        </button>
+        <div class="mt-10 flex w-full max-w-xl flex-col gap-3">
+          <div
+            class="text-center text-sm italic text-[#c9a6bd]"
+            wf-if="state.saves.ready &amp;&amp; !state.saves.saves.length"
+          >
+            No saved games yet ♡
+          </div>
+          <div
+            class="text-center text-sm text-[#e5709a] max-w-full truncate"
+            wf-if="state.saves.error"
+          >
+            {{state.saves.error}}
+          </div>
+          <div
+            class="flex items-center gap-3 rounded-3xl border-2 border-[#f6c6de] bg-white/90 p-3 pl-5 shadow-[4px_4px_0_#ffd6ea] transition hover:-translate-y-0.5 hover:border-[#ff8cc6]"
+            wf-map="s of state.saves.saves"
+          >
+            <button
+              class="flex min-w-0 flex-1 items-center gap-3 text-left"
+              wf-onclick="post('saves.open', s.id)"
+              value=""
+            >
+              <i class="nf nf-fa-bookmark text-xl text-[#ff8cc6]"></i>
+              <div class="min-w-0">
+                <div
+                  class="gfont-[Fredoka] text-lg font-semibold max-w-full truncate"
+                >
+                  {{s.name}}
+                </div>
+                <div class="text-xs text-[#a67a98] max-w-full truncate">
+                  {{s.player_name}} · played {{s.when}}
+                </div>
+              </div></button
+            ><button
+              class="shrink-0 rounded-full border px-3 py-1 gfont-[Fredoka] text-xs font-semibold border-[#f6c6de] text-[#a67a98] hover:border-[#e5709a] hover:text-[#e5709a]"
+              wf-onclick="post('saves.remove', s.id)"
+              wf-class="{{replaces border-[#f6c6de] text-[#a67a98]: state.saves.confirm === s.id ? 'border-[#e5709a] bg-[#e5709a] text-white' : 'border-[#f6c6de] text-[#a67a98]'}}"
+              value=""
+            >
+              <span class="max-w-24 truncate"
+                >{{state.saves.confirm === s.id ? "Really?" : "Delete"}}</span
+              >
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

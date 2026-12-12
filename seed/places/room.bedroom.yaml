@@ -1,0 +1,9 @@
+name: "My bedroom"
+area: room
+kind: home
+icon: nf-fa-bed
+hours: always
+blurb: "Fairy lights, plushies, a mirror that loves you"
+description: "A six-tatami room on the second floor of Sunny Heights. Pastel bedding, a plush bunny army, fairy lights over the window, a full-length mirror and a closet much fuller than your wallet."
+acts: [sleep, nap, makeup, selfie]
+exits: [room.bathroom, room.kitchenette, room.entrance]

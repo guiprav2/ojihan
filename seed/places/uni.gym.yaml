@@ -1,0 +1,9 @@
+name: "Gym and locker rooms"
+area: uni
+kind: campus
+icon: nf-md-dumbbell
+hours: '08:00-21:00'
+blurb: "Showers, lockers, sweaty rugby boys"
+description: "A gym hall, a weights room, and locker rooms with steamy showers."
+acts: [shower]
+exits: [uni.courtyard]

@@ -1,0 +1,10 @@
+name: "Kaede no Yado"
+area: town
+kind: brothel
+icon: nf-md-leaf_maple
+hours: '19:00-03:00'
+blurb: "An old-style house for very rich men"
+description: "An old wooden house behind a maple garden, by introduction only. Tatami rooms, sake, and clients who pay more for one night than a student earns in a month."
+crowd: '3-5'
+adult: true
+exits: [town.station]

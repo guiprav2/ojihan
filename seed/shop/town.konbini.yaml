@@ -1,0 +1,53 @@
+- id: onigiri
+  name: Onigiri (salmon)
+  price: 160
+  kind: food
+  energy: 6
+  minutes: 5
+- id: melon_pan
+  name: Melon pan
+  price: 150
+  kind: food
+  energy: 6
+  minutes: 5
+- id: iced_coffee
+  name: Iced coffee
+  price: 150
+  kind: drink
+  energy: 5
+  minutes: 5
+- id: energy_drink
+  name: Energy drink
+  price: 230
+  kind: drink
+  energy: 12
+  minutes: 2
+- id: condoms
+  name: Condoms (box of 3)
+  price: 580
+  kind: item
+  note: Okamoto 0.01, the good ones
+- id: lube
+  name: Lube (travel size)
+  price: 680
+  kind: item
+- id: stockings
+  name: Sheer black tights
+  price: 550
+  kind: item
+- id: lip_gloss
+  name: Lip gloss (peach)
+  price: 480
+  kind: item
+- id: wet_wipes
+  name: Wet wipes
+  price: 198
+  kind: item
+- id: breath_mints
+  name: Breath mints
+  price: 160
+  kind: item
+- id: phone_charger
+  name: Phone charger
+  price: 1480
+  kind: item

@@ -1,0 +1,9 @@
+name: "Hoshi Mart"
+area: town
+kind: shop
+icon: nf-fa-store
+hours: always
+blurb: "24-hour konbini, onigiri and stockings"
+description: "A bright 24-hour convenience store: onigiri, iced coffee, stockings, condoms, and a bored night clerk."
+acts: []
+exits: [town.station]

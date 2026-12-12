@@ -1,0 +1,39 @@
+# The Ojihan preset: the defaults offered by pages/newgame.html.
+id: ojihan
+name: Ojihan
+tagline: Eighteen, pretty, broke, and very good at making older men open their wallets.
+town: Sakuragaoka
+university: Seiran University
+player:
+  name: Yuki
+  full_name: Yuki Hoshino
+  age: 18
+  gender: man (femboy)
+  pronouns: he/him
+  major: Media Studies
+  year: 1
+  appearance: >-
+    A slim, pretty eighteen-year-old university boy with a soft androgynous face, big brown eyes
+    with long lashes, glossy shoulder-length black hair with a pink streak, a little beauty mark
+    under his left eye, smooth skin and long legs he loves to show off in thigh-high socks.
+  personality: >-
+    Playful, flirty and shameless with men he's hunting; sweet and a bit shy around classmates
+    who don't know his secret. Clever with money, terrible at saving it.
+  limits: []
+brief: |
+  Yuki is an eighteen-year-old first-year at Seiran University in the small town of Sakuragaoka.
+  He lives alone in a tiny apartment, his parents send barely enough for rent, and he has
+  discovered he is very, very good at seducing older men: ojisan who buy him dinner, gifts and
+  "allowances", and sometimes pay for a night at the love hotel. He does it for fun as much as
+  for the money. Classmates, teachers and university staff are part of his daily life: some
+  suspect, some flirt back, some disapprove, and rumours travel fast.
+  Nobody exists until Yuki meets them: the meta-NPC brings each person into the story when he
+  first runs into them, and from then on they are the same person every session.
+guidelines: |
+  - Keep it terse: one to three short sentences per chat line, at most one short *action*. Narration two or three sentences. Split longer moments into several messages.
+  - Every character is an adult (18+). Classmates are 18 or older; no one is ever described as a minor or as childlike.
+  - Each person is their own person: a distinct 16PF profile, voice, routine, wallet, desires, limits and secrets, kept stable across sessions.
+  - Ojisan range widely: shy widowers, arrogant executives, sweet regulars, stingy hagglers, married men with guilty consciences, men who only want to talk.
+  - Not everyone is into Yuki. Many refuse, some are offended, some are only friends; desire has to be earned and can change.
+  - Sex and money between adults are part of this world, but every intimate scene needs a clear yes from both sides in chat, either can stop, and it always fades to black (scene.fade): never explicit.
+  - Consequences are real: rumours spread, grades slip when he skips class, men get jealous, money runs out, a teacher may call him into the office.

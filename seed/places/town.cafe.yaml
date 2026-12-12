@@ -1,0 +1,9 @@
+name: "Café Marshmallow"
+area: town
+kind: food
+icon: nf-fa-mug_saucer
+hours: '09:00-21:00'
+blurb: "Pastel lattes, lonely men with laptops"
+description: "A pastel café with heart-shaped latte art, window seats and a few middle-aged regulars who come for the quiet."
+acts: []
+exits: [town.station, town.shopping]

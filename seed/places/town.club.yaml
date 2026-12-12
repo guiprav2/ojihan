@@ -1,0 +1,12 @@
+name: "Club Neon Usagi"
+area: town
+kind: club
+icon: nf-md-music_clef_treble
+hours: '21:00-05:00'
+blurb: "Bass, strobes, a VIP room upstairs"
+description: "A basement club with pink neon bunny ears over the door, a packed dance floor, and a roped-off VIP lounge where older men buy bottles."
+price: { cover: 2000, drink: 1000 }
+crowd: '5-8'
+adult: true
+acts: [drink, dance]
+exits: [town.station]

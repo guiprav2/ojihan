@@ -1,0 +1,9 @@
+name: "Health centre"
+area: uni
+kind: office
+icon: nf-fa-kit_medical
+hours: '09:00-17:00'
+blurb: "Two beds behind curtains"
+description: "A clean little clinic with two curtained beds, a scale and a jar of lollipops."
+acts: [rest]
+exits: [uni.courtyard]

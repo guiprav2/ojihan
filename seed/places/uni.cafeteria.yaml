@@ -1,0 +1,9 @@
+name: "Cafeteria"
+area: uni
+kind: food
+icon: nf-md-silverware_fork_knife
+hours: '08:00-19:00'
+blurb: "¥450 curry and every rumour on campus"
+description: "Long tables, a ticket machine and the smell of curry. At lunch everyone is here."
+acts: []
+exits: [uni.courtyard]

@@ -1,0 +1,10 @@
+name: "Momoiro House"
+area: town
+kind: brothel
+icon: nf-md-home_heart
+hours: '18:00-04:00'
+blurb: "A discreet house with pink lanterns"
+description: "A discreet three-storey house with a pink lantern by the door. A mama-san runs the reception; the rooms upstairs are rented by the hour, and the house takes a cut."
+crowd: '4-6'
+adult: true
+exits: [town.station]

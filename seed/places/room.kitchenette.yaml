@@ -1,0 +1,9 @@
+name: "Kitchenette"
+area: room
+kind: home
+icon: nf-fa-mug_hot
+hours: always
+blurb: "One burner, instant noodles, strawberry milk"
+description: "One gas burner, a mini fridge with strawberry milk and leftovers, and a rice cooker that plays a little song."
+acts: [eat]
+exits: [room.bedroom]

@@ -1,0 +1,6 @@
+This file keeps native export (Settings → Export native app) switched off.
+
+Native export is in beta. Exported apps run on Nasty, Webfoundry's own renderer, not in a
+browser, and it covers only part of the web platform so far: many browser APIs, CSS features
+and libraries don't work yet, so plenty of projects won't run as they are. The way to find out
+is to export and try. Export native app offers to delete this file, after a warning.

@@ -1,0 +1,8 @@
+name: "Main gate"
+area: uni
+kind: campus
+icon: nf-fa-school
+hours: '07:00-22:00'
+blurb: "Ginkgo trees and students in a hurry"
+description: "The brick gate of Seiran University, a ginkgo avenue that turns gold in autumn, and the guard booth."
+exits: [uni.courtyard, room.entrance, town.station]

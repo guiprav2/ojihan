@@ -1,0 +1,9 @@
+name: "Bathroom"
+area: room
+kind: home
+icon: nf-fa-bath
+hours: always
+blurb: "Tiny unit bath, big skincare routine"
+description: "A plastic unit bath with a fogged mirror and a shelf crowded with lotions, razors and a dozen hair ties."
+acts: [shower]
+exits: [room.bedroom]

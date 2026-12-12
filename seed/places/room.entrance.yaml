@@ -1,0 +1,8 @@
+name: "Sunny Heights entrance"
+area: room
+kind: home
+icon: nf-fa-door_open
+hours: always
+blurb: "Mailboxes, bikes, the nosy landlady"
+description: "The front of a two-storey apartment block: rusty mailboxes, a rack of bicycles, and the landlady's window, which is never quite closed."
+exits: [room.bedroom, town.station, uni.gate]

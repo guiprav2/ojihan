@@ -1,0 +1,8 @@
+name: "Riverside park"
+area: town
+kind: street
+icon: nf-md-tree_outline
+hours: always
+blurb: "Joggers by day, lonely benches by night"
+description: "A path along the river with cherry trees, joggers in the morning and lone men on benches at night."
+exits: [town.station]

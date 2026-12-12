@@ -1,0 +1,6 @@
+# The player's money (yen). Balance = start_balance + the sum of wallet/ledger.yaml.
+start_balance: 23000
+bills:
+  - { id: rent, label: Rent · Sunny Heights, icon: nf-fa-house, amount: 48000, monthly_day: 25 }
+  - { id: phone, label: Phone bill, icon: nf-fa-mobile_screen, amount: 3200, monthly_day: 10 }
+  - { id: tuition, label: Winter tuition, icon: nf-fa-graduation_cap, amount: 267900, due: '2027-03-31' }

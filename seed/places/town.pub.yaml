@@ -1,0 +1,12 @@
+name: "The Rusty Anchor"
+area: town
+kind: bar
+icon: nf-md-glass_mug
+hours: '18:00-02:00'
+blurb: "An English pub with darts and expats"
+description: "A fake-English pub with dark wood, a dartboard, football on the TV, and expat businessmen who tip generously."
+price: { drink: 900 }
+happy_hour: '18:00-20:00'
+acts: [drink]
+exits: [town.station]
+crowd: '4-7'

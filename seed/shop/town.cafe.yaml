@@ -1,0 +1,24 @@
+- id: latte
+  name: Latte
+  price: 650
+  kind: drink
+  energy: 8
+  minutes: 20
+- id: lunch_set
+  name: Egg sandwich lunch set
+  price: 850
+  kind: food
+  energy: 15
+  minutes: 30
+- id: shortcake
+  name: Strawberry shortcake
+  price: 600
+  kind: food
+  energy: 8
+  minutes: 15
+- id: parfait
+  name: Strawberry parfait
+  price: 980
+  kind: food
+  energy: 10
+  minutes: 20

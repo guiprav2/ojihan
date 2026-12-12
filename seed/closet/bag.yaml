@@ -1,0 +1,4 @@
+- { id: keys, name: Apartment keys, qty: 1, note: a bunny keychain }
+- { id: student_id, name: Student ID card, qty: 1 }
+- { id: gloss, name: Strawberry lip gloss, qty: 1 }
+- { id: condoms, name: Condoms, qty: 3 }

@@ -1,0 +1,11 @@
+name: "Karaoke Melody"
+area: town
+kind: bar
+icon: nf-fa-microphone
+hours: '11:00-05:00'
+blurb: "Private booths with tambourines"
+description: "Private karaoke booths with sticky tambourines, a drinks phone on the wall, and doors with small windows."
+price: { room: 1200, drink: 500 }
+acts: [drink]
+exits: [town.station]
+crowd: '4-6'

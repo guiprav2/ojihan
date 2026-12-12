@@ -1,0 +1,94 @@
+# The state machine every NPC runs on (classmates, teachers, university staff, ojisan, townsfolk).
+# The meta-NPC decides every transition (npc.setState), in character: their profile's routine,
+# post (a place id), 16PF, mood and memories say where they go. Durations are real seconds
+# (one game hour is 10 real minutes). Everyone is an adult (18+).
+role: person
+runtime:
+  state: start
+  location: null
+
+state_machine:
+  states:
+    - name: start
+      label: Just arrived in the story
+      transient: true
+      description: >-
+        Brand new (or a new session). Place them where their routine says for the time of day:
+        home or asleep at night, at their post for work or class, out in town in the evening.
+      transitions:
+        - { to: home, trigger: off hours }
+        - { to: sleeping, trigger: night }
+        - { to: working, trigger: their working or class hours }
+        - { to: out, trigger: an evening out }
+
+    - name: home
+      label: At home
+      description: At home, off-screen (location null). Answers texts if they have the player's LINE.
+      flags: { phone_attention: true }
+      duration: { min_s: 1200, max_s: 3600 }
+      transitions:
+        - { to: working, trigger: work or class time }
+        - { to: out, trigger: they go out (a bar, a club, the park) }
+        - { to: sleeping, trigger: bedtime }
+        - { to: home, trigger: they stay (re-enter) }
+
+    - name: working
+      label: Working or in class
+      description: >-
+        At their post (profile.post, a place id): a teacher in their lecture hall or office, staff at
+        their counter, a classmate in class or the library, a salaryman off-screen at the office
+        (location null), a bartender behind the bar.
+      flags: { phone_attention: false }
+      duration: { min_s: 1800, max_s: 4800 }
+      transitions:
+        - { to: home, trigger: the day is over }
+        - { to: out, trigger: drinks after work }
+        - { to: working, trigger: still working (re-enter, maybe another place) }
+
+    - name: out
+      label: Out in town
+      description: >-
+        Somewhere public by choice: an izakaya, Bar Yoimachi, the club, the strip club, the park,
+        the café. Ojisan go where they look for company. Pass the location.
+      flags: { phone_attention: true }
+      duration: { min_s: 1200, max_s: 3000 }
+      transitions:
+        - { to: home, trigger: they head home }
+        - { to: out, trigger: another place (re-enter with a new location) }
+        - { to: with_player, trigger: they join the player, who agreed }
+
+    - name: sleeping
+      label: Asleep
+      description: Asleep at home (location null). Does not answer texts.
+      flags: { phone_attention: false }
+      duration: { min_s: 3600, max_s: 4800 }
+      transitions:
+        - { to: home, trigger: morning }
+
+    - name: with_player
+      label: With you
+      description: >-
+        Keeping the player company, wherever they are: follows them everywhere until they part.
+        Only after a yes in chat. Pass the player's location.
+      flags: { phone_attention: true }
+      duration: { min_s: 1200, max_s: 2400 }
+      transitions:
+        - to: intimate
+          trigger: both said yes in chat to going somewhere private
+          requires_consent: true
+        - { to: out, trigger: they part ways in town }
+        - { to: home, trigger: they go home }
+        - { to: with_player, trigger: still together (re-enter) }
+
+    - name: intimate
+      label: Behind a closed door
+      requires_consent: true
+      description: >-
+        Alone with the player because both said yes in chat (a love hotel room, an upstairs room at
+        Momoiro House, a locked club room). Either can stop at any time. It always fades to black:
+        scene.fade, never explicit text.
+      flags: { phone_attention: false }
+      duration: { min_s: 600, max_s: 1200 }
+      transitions:
+        - { to: with_player, trigger: afterwards, still together }
+        - { to: home, trigger: afterwards, they leave }

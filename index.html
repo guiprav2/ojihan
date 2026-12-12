@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>ojihan</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+  </head>
+  <body class="flex flex-col [&>div:first-child]:flex-1 h-[100dvh] pb-[env(safe-area-inset-bottom)]">
+    <script type="module">
+      (async () => {
+        window.rootPrefix = /^\/(files|preview)\//.test(location.pathname) ? location.pathname.split('/').slice(0, 4).join('/') : '/';
+        // The project base is the site root: absolute, so routes like /foo/bar.html still find /webfoundry/.
+        if (rootPrefix === '/' || rootPrefix === '/collab.html') rootPrefix = '';
+        let isolate = new URL(location.href).searchParams.get('isolate');
+        let wforigin = isolate || location.origin;
+        // ?isolate= names the editor whose messages supply this page's contents, which gives it this whole
+        // origin. Only project hosts (their first label ends in a UUID) accept it, and only naming:
+        // - the host this one is a subdomain of, or on webfoundry.app, www;
+        // - another project's host beside this one (Webfoundry inside Webfoundry), if a real editor above
+        //   us has "Allow nested Webfoundry" on for the project we're inside of.
+        let projectHost = x => /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.split('.')[0]);
+        let parentHost = x => x.split('.').slice(1).join('.');
+        let main = location.hostname.endsWith('.webfoundry.app') && 'https://www.webfoundry.app';
+        let nestingAllowed = () => new Promise(resolve => {
+          let above = [];
+          for (let w = parent; w !== w.parent; ) above.push(w = w.parent);
+          let realEditor = origin => {
+            if (origin === main) return true;
+            let url = new URL(origin);
+            return url.protocol === location.protocol && !projectHost(url.hostname) && location.host.endsWith(`.${url.host}`);
+          };
+          let done = x => { removeEventListener('message', handler); resolve(x) };
+          let handler = ev => ev.data?.type === 'nesting:allowed' && above.includes(ev.source) && ev.origin !== 'null' && realEditor(ev.origin) && done(true);
+          addEventListener('message', handler);
+          for (let w of above) w.postMessage({ type: 'nesting' }, '*');
+          setTimeout(() => done(false), 3000);
+        });
+        let trustedEditor = async () => {
+          if (parent === window || !projectHost(location.hostname)) return false;
+          if (wforigin === `${location.protocol}//${parentHost(location.host)}` || wforigin === main) return true;
+          let url;
+          try { url = new URL(wforigin) } catch { return false }
+          return url.origin === wforigin && wforigin !== location.origin && url.protocol === location.protocol &&
+            projectHost(url.hostname) && parentHost(url.host) === parentHost(location.host) && await nestingAllowed();
+        };
+        if (isolate != null) {
+          if (!await trustedEditor()) throw new Error(`Bad isolation origin`);
+          window.wfEditorOrigin = wforigin; // For ifdesigner.js, which runs in this same window.
+        }
+        // Any window can post to this one: the editor is the one framing it.
+        let fromEditor = ev => ev.source === parent && ev.origin === wforigin;
+        if (isolate != null) {
+          await navigator.serviceWorker.register('/sw.js');
+          await navigator.serviceWorker.ready;
+          if (!navigator.serviceWorker.controller) return location.reload();
+          let parts = location.pathname.slice(1).split('/');
+          let tabId = parts[1];
+          window.wfThisProject = parts[2];
+          navigator.serviceWorker.addEventListener('message', async event => {
+            let { type, project, path } = event.data || {};
+            if (type !== 'fetch' || wfThisProject !== project) return;
+            let port = event.ports?.[0];
+            if (!port) return;
+            let handler = ev => {
+              if (!fromEditor(ev)) return;
+              let data = ev.data || {};
+              if (data.type !== 'fetch:res' || data.project !== project || data.path !== path) return;
+              removeEventListener('message', handler);
+              port.postMessage(data);
+            };
+            addEventListener('message', handler);
+            parent.postMessage({ type: 'fetch', project, path }, wforigin);
+          });
+          let register = () => navigator.serviceWorker.controller.postMessage({ type:'webfoundry-register-tab', tabId });
+          navigator.serviceWorker.addEventListener('controllerchange', register);
+          register();
+          if (!location.pathname.startsWith('/preview/')) {
+            let path = parts.slice(3).join('/');
+            if (path !== 'index.html') {
+              let handler = async ev => {
+                if (!fromEditor(ev)) return;
+                let data = ev.data || {};
+                if (data.type !== 'fetch:res' || data.project !== wfThisProject || data.path !== path) return;
+                removeEventListener('message', handler);
+                document.open();
+                document.write(await data.data.text());
+                document.close();
+              };
+              addEventListener('message', handler);
+              parent.postMessage({ type: 'fetch', project: wfThisProject, path }, wforigin);
+              return;
+            }
+          }
+          await new Promise(pres => setTimeout(pres, 100));
+        }
+        if (location.pathname.includes('/files/')) return;
+        let [, md, mapp] = await Promise.all([
+          import(`${rootPrefix}/webfoundry/head.js`),
+          import(`${rootPrefix}/webfoundry/dominant.js`),
+          import(`${rootPrefix}/webfoundry/app.js`),
+        ]);
+        document.body.prepend(md.default.el(mapp.default));
+        parent.postMessage({ path: `pages/${location.pathname.slice(1).split('/').slice(3).join('/')}`, type: 'ready', status: 200 }, wforigin);
+      })();
+    </script>
+  </body>
+</html>

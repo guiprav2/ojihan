@@ -1,0 +1,14 @@
+name: "Lecture Hall A"
+area: uni
+kind: classroom
+icon: nf-fa-chalkboard_user
+hours: '08:30-18:00'
+blurb: "Two hundred seats, one sleepy projector"
+description: "A tiered hall with two hundred fold-down seats. The back rows are for sleeping, the front for showing off."
+acts: [attend]
+classes:
+  - { days: [1, 3], period: 1, course: Introduction to Economics }
+  - { days: [2, 4], period: 2, course: Japanese Literature I }
+  - { days: [1, 2, 3, 4, 5], period: 3, course: English Conversation }
+  - { days: [5], period: 4, course: Media and Society }
+exits: [uni.courtyard]

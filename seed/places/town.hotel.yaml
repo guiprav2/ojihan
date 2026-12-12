@@ -1,0 +1,11 @@
+name: "Hotel Petit Rêve"
+area: town
+kind: hotel
+icon: nf-md-bed_king
+hours: always
+blurb: "Love hotel. Rooms by the hour"
+description: "A love hotel with a lit-up panel of room photos, no front desk faces, and a \"rest\" rate by the hour."
+price: { room: 4500 }
+adult: true
+acts: [sleep, nap, shower]
+exits: [town.station]

@@ -1,0 +1,12 @@
+name: "Izakaya Tanuki"
+area: town
+kind: bar
+icon: nf-md-glass_mug_variant
+hours: '17:00-24:00'
+blurb: "Beer, yakitori, loosened neckties"
+description: "A noisy izakaya under the tracks: lanterns, yakitori smoke, and salaryman tables getting louder by the hour."
+price: { drink: 600 }
+happy_hour: '17:00-19:00'
+acts: [drink]
+exits: [town.station]
+crowd: '4-7'

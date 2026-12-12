@@ -1,0 +1,8 @@
+name: "Faculty offices"
+area: uni
+kind: office
+icon: nf-fa-briefcase
+hours: '09:00-19:00'
+blurb: "Professors' doors, office hours on paper slips"
+description: "A corridor of narrow offices, each door with a name plate and a paper slip of office hours."
+exits: [uni.courtyard]

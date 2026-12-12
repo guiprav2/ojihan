@@ -1,0 +1,12 @@
+name: "Velvet Ribbon"
+area: town
+kind: club
+icon: nf-md-ribbon
+hours: '20:00-04:00'
+blurb: "Strip club. Velvet booths, private dances"
+description: "A strip club behind a velvet curtain: a mirrored stage with a pole, booths for private dances, and a manager who is always scouting new talent, boys included."
+price: { cover: 3000, drink: 1500 }
+crowd: '5-8'
+adult: true
+acts: [drink]
+exits: [town.station]

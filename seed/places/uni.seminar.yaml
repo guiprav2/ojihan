@@ -1,0 +1,12 @@
+name: "Seminar Room 3F"
+area: uni
+kind: classroom
+icon: nf-md-google_classroom
+hours: '08:30-19:00'
+blurb: "Twelve chairs and one very attentive professor"
+description: "A small room with a long table, twelve chairs and a whiteboard nobody fully erases. Seminars are small enough that everyone notices everyone."
+acts: [attend]
+classes:
+  - { days: [2], period: 4, course: First-Year Seminar }
+  - { days: [4], period: 5, course: Gender and Culture Seminar }
+exits: [uni.courtyard]

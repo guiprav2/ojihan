@@ -1,0 +1,8 @@
+name: "Courtyard"
+area: uni
+kind: campus
+icon: nf-md-tree
+hours: '07:00-22:00'
+blurb: "Benches, vending machines, gossip"
+description: "The heart of campus: benches under cherry trees, a row of vending machines, flyers for every club."
+exits: [uni.gate, uni.lecture_a, uni.seminar, uni.library, uni.cafeteria, uni.clubroom, uni.office, uni.admin, uni.nurse, uni.gym, uni.rooftop]

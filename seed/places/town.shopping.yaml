@@ -1,0 +1,8 @@
+name: "Shopping arcade"
+area: town
+kind: street
+icon: nf-fa-bag_shopping
+hours: '10:00-21:00'
+blurb: "Boutiques, a crêpe stand, a lingerie shop"
+description: "A covered arcade: second-hand boutiques, a crêpe stand, a lingerie shop with a discreet back corner, and a pachinko parlour at the end."
+exits: [town.station, town.cafe]

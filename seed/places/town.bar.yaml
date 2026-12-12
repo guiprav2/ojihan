@@ -1,0 +1,12 @@
+name: "Bar Yoimachi"
+area: town
+kind: bar
+icon: nf-md-glass_cocktail
+hours: '19:00-03:00'
+blurb: "Eight seats, whisky, rich and lonely men"
+description: "A hidden whisky bar up a narrow staircase: eight leather stools, a silent bartender, and older men with money and nobody to go home to."
+price: { drink: 1800 }
+crowd: '4-6'
+adult: true
+acts: [drink]
+exits: [town.station]

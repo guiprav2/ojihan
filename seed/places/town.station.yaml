@@ -1,0 +1,8 @@
+name: "Sakuragaoka Station"
+area: town
+kind: street
+icon: nf-fa-train_subway
+hours: always
+blurb: "Ticket gates, a clock everyone meets under"
+description: "A small commuter station with a big clock outside where everyone meets, and a crowd of salarymen every evening."
+exits: [town.shopping, town.konbini, town.park, town.izakaya, town.pub, town.bar, town.club, town.strip, town.momoiro, town.kaede, town.hotel, town.karaoke, town.cafe, room.entrance, uni.gate]

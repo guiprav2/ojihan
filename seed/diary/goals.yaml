@@ -1,0 +1,12 @@
+- id: rent
+  text: Pay December's rent (¥48,000) by the 25th
+  done: false
+- id: grades
+  text: Keep my grades above 60
+  done: false
+- id: regular
+  text: Find my first regular ojisan
+  done: false
+- id: tuition
+  text: Save up for winter tuition (¥267,900)
+  done: false
