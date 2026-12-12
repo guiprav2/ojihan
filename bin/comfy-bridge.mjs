@@ -33,6 +33,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID, randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
 
 let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let DBG = process.env.OJIHAN_DBG || path.join(ROOT, '.ojihan-dbg');
@@ -55,6 +56,151 @@ let busy = false;
 let log = (...a) => console.log('[comfy]', ...a);
 let warn = (...a) => console.error('[comfy]', ...a);
 let sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let COMFY_WS = `${COMFY.replace(/^http/, 'ws')}/ws?clientId=${encodeURIComponent(CLIENT_ID)}`;
+let comfyWs = null;
+let wsReady = null;
+let active = null;
+let LOADERS = new Set([
+  'UNETLoader',
+  'UNETLoaderGGUF',
+  'CheckpointLoaderSimple',
+  'CLIPLoader',
+  'VAELoader',
+  'LoraLoader',
+  'LoraLoaderModelOnly',
+  'DiffusionModelLoader',
+]);
+
+function modelLabel(node) {
+  let i = node?.inputs || {};
+  let name = i.ckpt_name || i.unet_name || i.clip_name || i.vae_name || i.lora_name || '';
+  return String(name).replace(/\.(safetensors|ckpt|pt|pth|bin|gguf)$/i, '');
+}
+
+function connectComfy() {
+  if (comfyWs && (comfyWs.readyState === 0 || comfyWs.readyState === 1)) return;
+  let ws;
+  try { ws = new WebSocket(COMFY_WS); } catch { return; }
+  comfyWs = ws;
+  wsReady = new Promise(resolve => {
+    let done = false;
+    let finish = () => { if (done) return; done = true; resolve(); };
+    ws.once('open', finish);
+    ws.once('error', finish);
+    ws.once('close', finish);
+    setTimeout(finish, 2500);
+  });
+  ws.on('message', (data, isBinary) => {
+    try { onComfyMessage(data, isBinary); } catch (err) { warn('ComfyUI ws:', err.message || err); }
+  });
+  ws.on('close', () => {
+    if (comfyWs === ws) comfyWs = null;
+    setTimeout(connectComfy, 1000).unref?.();
+  });
+  ws.on('error', () => {});
+}
+
+async function ensureComfy() {
+  connectComfy();
+  if (comfyWs?.readyState === 1) return;
+  await wsReady;
+}
+
+async function sendProgress(data) {
+  if (!data?.id) return;
+  try {
+    await fetch(`${DBG_URL}/progress`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  } catch {}
+}
+
+function onComfyMessage(data, isBinary) {
+  if (!active) return;
+
+  if (isBinary) {
+    let buf = Buffer.from(data);
+    if (buf.length < 8) return;
+    let event = buf.readUInt32BE(0);
+    let mime = 'image/jpeg';
+    let image = null;
+    if (event === 1) {
+      // PREVIEW_IMAGE: [event][image type (1 JPEG, 2 PNG)][bytes]
+      mime = buf.readUInt32BE(4) === 1 ? 'image/jpeg' : 'image/png';
+      image = buf.subarray(8);
+    } else if (event === 4) {
+      // PREVIEW_IMAGE_WITH_METADATA: [event][metadata length][metadata JSON][bytes]
+      let n = buf.readUInt32BE(4);
+      let meta = {};
+      try { meta = JSON.parse(buf.subarray(8, 8 + n).toString('utf8')); } catch {}
+      if (meta.image_type) mime = meta.image_type;
+      image = buf.subarray(8 + n);
+    }
+    if (image?.length) {
+      sendProgress({
+        id: active.job.id,
+        kind: active.job.kind || active.kind,
+        run: active.run,
+        runs: active.runs,
+        phase: 'sampling',
+        value: active.value || 0,
+        max: active.max || 0,
+        preview: `data:${mime};base64,${image.toString('base64')}`,
+      });
+    }
+    return;
+  }
+
+  let msg;
+  try { msg = JSON.parse(String(data)); } catch { return; }
+  let d = msg.data || {};
+  if (d.prompt_id) {
+    if (!active.promptId) active.promptId = d.prompt_id;
+    if (d.prompt_id !== active.promptId) return;
+  }
+  let base = {
+    id: active.job.id,
+    kind: active.job.kind || active.kind,
+    run: active.run,
+    runs: active.runs,
+  };
+
+  if (msg.type === 'execution_start') return void sendProgress({ ...base, phase: 'starting' });
+  if (msg.type === 'execution_cached') return void sendProgress({ ...base, phase: 'preparing' });
+
+  if (msg.type === 'executing') {
+    let node = active.workflow?.[d.node];
+    if (!node) return;
+    if (LOADERS.has(node.class_type)) return void sendProgress({ ...base, phase: 'loading', model: modelLabel(node), nodeType: node.class_type });
+    if (node.class_type === 'KSampler') {
+      active.max = Number(node.inputs?.steps) || active.max;
+      return void sendProgress({ ...base, phase: 'sampling', value: 0, max: active.max });
+    }
+    if (/VAEDecode/i.test(node.class_type)) return void sendProgress({ ...base, phase: 'decoding' });
+    if (/SaveImage/i.test(node.class_type)) return void sendProgress({ ...base, phase: 'saving' });
+    return;
+  }
+
+  if (msg.type === 'progress') {
+    active.value = Number(d.value) || 0;
+    active.max = Number(d.max) || active.max;
+    return void sendProgress({ ...base, phase: 'sampling', value: active.value, max: active.max, node: d.node });
+  }
+
+  if (msg.type === 'executed') {
+    let node = active.workflow?.[d.node];
+    if (node && /SaveImage/i.test(node.class_type)) sendProgress({ ...base, phase: 'saving' });
+    return;
+  }
+
+  if (msg.type === 'execution_success') return void sendProgress({ ...base, phase: 'finalizing' });
+  if (msg.type === 'execution_error' || msg.type === 'execution_interrupted') {
+    sendProgress({ ...base, phase: 'error', error: msg.type === 'execution_interrupted' ? 'interrupted' : 'execution failed' });
+  }
+}
 
 async function loadState() {
   try {
@@ -285,7 +431,7 @@ async function processJob(job) {
 
   let refs = Array.isArray(job.refs) ? job.refs.filter(Boolean) : [];
   let edit = refs.length > 0;
-  let kind = String(job.kind || '');
+  let kind = String(job.kind || (isBody ? 'body' : ''));
   // Text-to-image is reserved for portrait-style, tag-prompt jobs. Phone/mirror
   // jobs are edits and must not silently fall back to natural-language t2i.
   if (!edit && ['phone', 'phone_refine', 'mirror'].includes(kind)) {
@@ -297,6 +443,8 @@ async function processJob(job) {
   let deadline = Date.now() + JOB_TIMEOUT_MS;
   let buffers = [];
 
+  if (isBody) sendProgress({ id, kind, phase: 'queued', value: 0, max: 0, run: 0, runs: need });
+
   for (let i = 0; i < need; i++) {
     if (Date.now() > deadline) throw new Error('image generation deadline reached');
     let wf = JSON.parse(template);
@@ -307,7 +455,10 @@ async function processJob(job) {
       seed: randomInt(0, 2147483647),
       refs: uploaded,
     });
+    active = { job, kind, workflow: wf, promptId: null, value: 0, max: 0, run: i + 1, runs: need };
+    await ensureComfy();
     let promptId = await submit(wf);
+    if (!active.promptId) active.promptId = promptId;
     log(`${id}: queued ${edit ? 'edit' : 'base'} ${width}x${height}${uploaded.length ? ` refs=${uploaded.length}` : ''} (${promptId})`);
     let images = await waitForImages(promptId, deadline);
     let got = await fetchImages(images);
@@ -321,12 +472,16 @@ async function processJob(job) {
     if (!image) throw new Error('no body image produced');
     await rpc('player.setBody', { base64: image.buffer.toString('base64'), mime: image.mime });
     await rpc('game.set', {}).catch(() => {}); // reload so player.body and the setup panel pick it up
+    sendProgress({ id, kind: 'body', phase: 'done', value: 1, max: 1, run: need, runs: need });
     log(`${id}: player body updated`);
+    active = null;
     return;
   }
 
   for (let image of buffers) await respond(id, image);
+  sendProgress({ id, kind, phase: 'done', value: buffers.length, max: n, run: need, runs: need });
   log(`${id}: posted ${buffers.length} image(s) for n=${n} have=${have}`);
+  active = null;
 }
 
 function enqueue(job, force = false) {
@@ -348,6 +503,14 @@ async function pump() {
     await processJob(job);
   } catch (err) {
     warn(`job ${job.id} failed: ${err.message || err}`);
+    await sendProgress({
+      id: job.id,
+      kind: job.kind || (job.apply === 'body' ? 'body' : ''),
+      phase: 'error',
+      error: err.message || String(err),
+      run: active?.run,
+      runs: active?.runs,
+    });
     if (job.apply === 'body') {
       // A later page load re-emits the same body token; allow it to retry.
       delete state.seen[job.id];
@@ -356,6 +519,7 @@ async function pump() {
       await fail(job.id, err.message || String(err));
     }
   } finally {
+    active = null;
     queued.delete(job.id);
     busy = false;
     if (queue.length) setImmediate(pump);
@@ -422,6 +586,7 @@ await saveState();
 
 warn(`watching ${EVENTS}`);
 warn(`ComfyUI ${COMFY}; workflows ${path.basename(BASE_WF)} / ${path.basename(EDIT_WF)}`);
+connectComfy();
 
 scanPending().catch(err => {
   warn(`initial /gen/pending failed (${err.message || err}); will retry`);

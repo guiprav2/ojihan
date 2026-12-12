@@ -292,6 +292,33 @@
           </p>
         </div>
       </div>
+      <div wf-onattach="post('gen.init')">
+        <div
+          class="fixed bottom-4 right-4 z-[100] w-64 rounded-3xl border-2 border-[#f6c6de] bg-white/95 p-3 shadow-[0_18px_50px_-18px_rgba(255,95,168,0.8)] backdrop-blur"
+          wf-if="state.gen.active"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <span class="gfont-[Fredoka] text-sm font-semibold text-[#e0569b] max-w-40 truncate">{{state.gen.label}}</span>
+            <span class="text-[10px] uppercase tracking-wider text-[#a67a98] max-w-20 truncate">{{state.gen.phaseLabel}}</span>
+          </div>
+          <div class="mt-2 h-2 overflow-hidden rounded-full bg-[#f6e3ee]">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-[#ff9fd0] to-[#ff5fa8] transition-[width] duration-200"
+              wf-class="{{'w-[' + state.gen.pct + '%]'}} {{state.gen.max ? '' : 'animate-pulse'}}"
+            ></div>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#a67a98]">
+            <span class="max-w-40 truncate">{{state.gen.detail}}</span>
+            <span class="shrink-0" wf-if="state.gen.max > 0">{{state.gen.pct}}%</span>
+          </div>
+          <img
+            class="mt-2 max-h-44 w-full rounded-2xl border border-[#f6c6de] bg-[#fff8fc] object-contain"
+            wf-if="state.gen.preview"
+            wf-src="state.gen.preview"
+            alt=""
+          />
+        </div>
+      </div>
     </div>
   </body>
 </html>
