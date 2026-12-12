@@ -7,7 +7,8 @@
     "dbgserver:restart": "fuser -k 8783/tcp 2>/dev/null; sleep 0.3; node bin/dbgserver.mjs",
     "watch-chat": "node bin/watch-chat.mjs",
     "watch-npc": "node bin/watch-npc.mjs",
-    "watch-gen": "node bin/watch-gen.mjs"
+    "watch-gen": "node bin/watch-gen.mjs",
+    "comfy-bridge": "node bin/comfy-bridge.mjs"
   },
   "dependencies": {
     "ws": "^8.23.0"

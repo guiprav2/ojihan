@@ -8,8 +8,8 @@
  *     Re-read game/brief.yaml and meta/notes.yaml when the save changes. `unanswered` lists the
  *     player's lines nobody answered (chat, and phone threads by contact): answer them first.
  *   game_setup {save, brief, setup, player}: a new game. Read the brief; if no player.ref, draw the face
- *     portrait (Imagine → player.setRef). Always ensure a wardrobe base: full-body in black bra + black
- *     panties only (Imagine from player/ref → player.setBody). Write notes, then game.setupDone.
+ *     portrait (generate → player.setRef). Always ensure a wardrobe base: full-body in black bra + black
+ *     panties only (generate from player/ref → player.setBody). Write notes, then game.setupDone.
  *   player_body_needed {ref, appearance, note}: save has a face portrait but no player.body. Generate the
  *     wardrobe base (black bra + panties only) and player.setBody {base64, mime}.
  *   chat {id, text, move?, mode, wake, addressing?, context}: the player said or did something where he is.
@@ -39,7 +39,7 @@
  *   bag_inspect {item, text, recent, context}: he looks at / reads / uses something he carries ("next page",
  *     "check the expiry date"); answer with bag.describe {item, text}, terse, continuing from recent. To show it
  *     ("look closely", "flip it over"): node bin/inspect-image.mjs --item <id> --prompt "<what the picture shows>"
- *     [--text "<caption>"] [--ref <entry id> | --ref none] prints an Imagine prompt + apply steps (no OLTR).
+ *     [--text "<caption>"] [--ref <entry id> | --ref none] prints an image prompt + apply steps (no OLTR).
  *   wallet_overdue {bill, balance, short, context}: a bill he couldn't pay.
  *   day_start {day, label, yesterday, context}: a new game day; plan it, write yesterday's diary.
  *

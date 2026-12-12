@@ -1,5 +1,7 @@
 // The new-game screen (pages/newgame.html): who the player is, how the game should go (the brief
 // and guidelines the meta-NPC obeys), and the save's name. The NPC roster always starts empty.
+import { comfyMode, initMode } from '../other/mode.js';
+
 export default class NewGame {
   state = {
     ready: false,
@@ -23,6 +25,7 @@ export default class NewGame {
 
   actions = {
     init: async () => {
+      initMode();
       try {
         let presets = await import('../other/presets.js');
         this.preset = await presets.loadPreset('ojihan');
@@ -98,6 +101,7 @@ export default class NewGame {
         let id = saves.newSaveId();
         vfs.useSave(id);
         let player = { ...(this.preset.player || {}), name: s.name.trim(), full_name: s.fullName.trim() || s.name.trim(), age, pronouns: s.pronouns.trim() || 'he/him', major: s.major.trim(), appearance: s.appearance.trim(), personality: s.personality.trim() };
+        if (!comfyMode()) delete player.appearance_tags; // tags only exist for the OpenCode+ComfyUI portrait workflow
         if (s.portrait) {
           let blob = await (await fetch(s.portrait)).blob();
           let ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif' }[blob.type] || '.webp';
@@ -119,16 +123,33 @@ export default class NewGame {
     },
   };
 
-  /** The text-to-image prompt for the player's portrait, from what was typed. */
+  /** The portrait prompt. The OpenCode+ComfyUI tab uses SDXL/Danbooru tags; the default tab keeps prose. */
   prompt() {
     let s = this.state;
     let age = Math.max(18, Math.round(Number(s.age)) || 18);
+    if (!comfyMode()) {
+      return [
+        `1boy, solo, androgynous pretty adult man, femboy, aged ${age} (adult), university student, head and shoulders portrait, looking at viewer.`,
+        s.appearance.trim(),
+        'Background: a pastel bedroom with fairy lights and plushies, soft pink light.',
+        'Highly detailed, soft anime-inspired illustration.',
+      ].join(' ');
+    }
+    let presetAppearance = String(this.preset?.player?.appearance || '').trim();
+    let presetTags = String(this.preset?.player?.appearance_tags || '').trim();
+    // Use the preset's tags while the prose "How he looks" field is untouched; if the player
+    // rewrites it, send their text instead (SDXL accepts either, tags work best).
+    let appearance = presetTags && s.appearance.trim() === presetAppearance ? presetTags : s.appearance.trim();
+    // The avatar is a nude portrait: drop clothing tags from the appearance list.
+    appearance = String(appearance || '').split(',').map(x => x.trim()).filter(x => x && !/^thighhighs?$/i.test(x)).join(', ');
     return [
-      `1boy, solo, androgynous pretty adult man, femboy, aged ${age} (adult), university student, head and shoulders portrait, looking at viewer.`,
-      s.appearance.trim(),
-      'Background: a pastel bedroom with fairy lights and plushies, soft pink light.',
-      'Highly detailed, soft anime-inspired illustration.',
-    ].join(' ');
+      'masterpiece, best quality, highly detailed, highres',
+      `1boy, solo, femboy, androgynous, pretty face, adult, ${age} years old, university student`,
+      'head and shoulders portrait, looking at viewer, soft smile, upper body, nude, no clothes, bare shoulders, bare chest, topless, collarbone',
+      appearance,
+      'pastel bedroom, fairy lights, plushies, soft pink lighting, indoors, window',
+      'anime style, soft anime-inspired illustration, clean linework, pastel colors',
+    ].filter(Boolean).join(', ');
   }
 
   base() {

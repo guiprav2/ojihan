@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Prepare a portrait / wardrobe-base job for the Grok Imagine harness (no OLTR).
+ * Prepare a portrait / wardrobe-base job for the image harness (ComfyUI or similar; no OLTR).
  *
  *   node bin/portrait.mjs --key <npc key> [--prompt "<extra>"]
  *   node bin/portrait.mjs --player [--prompt "<extra>"]
  *   node bin/portrait.mjs --player-body [--prompt "<extra>"]
  *
- * Prints one JSON line with the Imagine prompt and how to apply the result:
+ * Prints one JSON line with the image prompt and how to apply the result:
  *   {ok, action:"imagine", key, prompt, aspect, refs:[], apply:{op, ...}}
  *
  * --player-body: full-body wardrobe base (black bra + black panties only) from
@@ -21,6 +21,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let MODE_FILE = path.join(ROOT, '.ojihan-run', 'mode');
+let comfyMode = () => {
+  try { return fs.readFileSync(MODE_FILE, 'utf8').trim() === 'comfy'; } catch { return false; }
+};
 let port = Number(process.env.OJIHAN_DBG_PORT || 8783);
 let a = process.argv.slice(2);
 let o = {};
@@ -42,6 +46,15 @@ let rpc = async (op, args = {}) => {
 };
 
 let BACKGROUNDS = {
+  player: 'pastel bedroom, fairy lights, plushies, soft pink lighting, indoors, window',
+  classmate: 'university campus courtyard, daylight, outdoors',
+  teacher: 'university lecture hall, soft daylight, indoors',
+  staff: 'university office, soft daylight, indoors',
+  ojisan: 'dim warm bar, bottles behind counter, evening lighting, indoors',
+  local: 'japanese town street, dusk, soft lighting, outdoors',
+};
+
+let BACKGROUNDS_PROSE = {
   player: 'Background: a pastel bedroom with fairy lights and plushies, soft pink light.',
   classmate: 'Background: a university campus courtyard, daylight.',
   teacher: 'Background: a university lecture hall, soft daylight.',
@@ -58,7 +71,7 @@ if (o.player || o.playerBody) {
   p = await rpc('npc.get', { key: o.key });
   if (!p) throw new Error('no NPC ' + o.key);
 }
-if (!p.appearance) throw new Error(`write ${o.player || o.playerBody ? "the player's" : o.key + "'s"} appearance first`);
+if (!p.appearance && !p.appearance_tags) throw new Error(`write ${o.player || o.playerBody ? "the player's" : o.key + "'s"} appearance first`);
 
 let refs = [];
 if (o.playerBody) {
@@ -93,13 +106,29 @@ if (o.playerBody) {
 
 let man = /he\/|him/i.test(p.pronouns || '') || o.player || !/she\/|her/i.test(p.pronouns || '');
 let who = o.player ? '1boy, solo, androgynous pretty adult man, femboy' : man ? '1boy, solo, adult man' : '1girl, solo, adult woman';
-let prompt = [
-  `${who}, aged ${Math.max(18, Number(p.age) || 30)} (adult), head and shoulders portrait, looking at viewer${p.role ? ', ' + p.role : ''}.`,
-  p.appearance,
-  BACKGROUNDS[p.kind] || BACKGROUNDS.local,
-  'Highly detailed, soft anime-inspired illustration.',
-  o.prompt || '',
-].filter(Boolean).join(' ');
+let comfy = comfyMode();
+let appearance = comfy ? String(p.appearance_tags || '').trim() : String(p.appearance || '').trim();
+if (comfy && !appearance) throw new Error(`write appearance_tags (SDXL/Danbooru tags) for ${o.player ? 'the player' : o.key} before generating the portrait; appearance is prose for chat, not the image model`);
+if (!comfy && !appearance) throw new Error(`write ${o.player || o.playerBody ? "the player's" : o.key + "'s"} appearance first`);
+let prompt;
+if (comfy) {
+  prompt = [
+    'masterpiece, best quality, highly detailed, highres',
+    `${who}, aged ${Math.max(18, Number(p.age) || 30)} (adult), head and shoulders portrait, looking at viewer${p.role ? ', ' + p.role : ''}`,
+    appearance,
+    BACKGROUNDS[p.kind] || BACKGROUNDS.local,
+    'anime style, soft anime-inspired illustration, clean linework, pastel colors',
+    o.prompt || '',
+  ].filter(Boolean).join(', ');
+} else {
+  prompt = [
+    `${who}, aged ${Math.max(18, Number(p.age) || 30)} (adult), head and shoulders portrait, looking at viewer${p.role ? ', ' + p.role : ''}.`,
+    p.appearance,
+    BACKGROUNDS_PROSE[p.kind] || BACKGROUNDS_PROSE.local,
+    'Highly detailed, soft anime-inspired illustration.',
+    o.prompt || '',
+  ].filter(Boolean).join(' ');
+}
 
 console.log(JSON.stringify({
   ok: true,

@@ -17,6 +17,8 @@
 //   meta/notes.yaml       the meta-NPC's own notes (free form)
 //   places/<id>.yaml, templates/person.yaml, npcs/<key>/{profile,memories}.yaml, var/npc_events.yaml
 //   phone/, wallet/, closet/, diary/ belong to controllers/{Phone,Wallet,Closet,Diary}.js
+import { comfyMode, initMode } from '../other/mode.js';
+
 let SETUP = 'game/setup.yaml';
 let BRIEF = 'game/brief.yaml';
 let STATE = 'game/state.yaml';
@@ -116,6 +118,7 @@ export default class Life {
 
   actions = {
     init: async () => {
+      initMode();
       let save = new URLSearchParams(location.search).get('save');
       if (!save) return void history.pushState(null, '', this.base());
       // Controllers survive SPA navigations. A different ?save= must not reuse the old VFS/session.
@@ -621,6 +624,7 @@ export default class Life {
       major: cur.major || pl.major || 'Undeclared',
       year: cur.year || pl.year || 1,
       appearance: cur.appearance || pl.appearance || '',
+      ...(comfyMode() ? { appearance_tags: cur.appearance_tags || pl.appearance_tags || '' } : {}),
       personality: cur.personality || pl.personality || '',
       limits: [].concat(cur.limits || pl.limits || []),
       location: cur.location || 'room.bedroom',

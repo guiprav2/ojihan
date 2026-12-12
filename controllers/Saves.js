@@ -1,5 +1,7 @@
 // The launcher (pages/index.html): start a new game, or open one of the saved games.
 // Each save has its own VFS database; see other/saves.js.
+import { initMode } from '../other/mode.js';
+
 let WHEN = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 export default class Saves {
@@ -18,6 +20,7 @@ export default class Saves {
     },
 
     init: async () => {
+      initMode();
       post('audio.init').catch(() => {}); // so the title screen's buttons click, and the music is fetched early
       try {
         this.m = await import('../other/saves.js');

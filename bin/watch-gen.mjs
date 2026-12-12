@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
- * Persistent monitor for Ojihan image generation requests (Grok Imagine harness).
+ * Persistent monitor for Ojihan image generation requests.
+ *
+ * The game's image jobs are normally answered automatically by bin/comfy-bridge.mjs
+ * (ComfyUI). This monitor is kept for debugging and for manual harness setups.
  *
  * Tails `.ojihan-dbg/events.ndjson` and prints one line per wake:
  *
  *   ACTION_REQUIRED: {"type":"gen_request","id","kind","n","aspect","prompt","refs","at"}
- *     Generate with Grok Imagine (image_gen when refs is empty; image_edit when refs has paths).
+ *     Generate with the image backend (text-to-image when refs is empty; image edit when refs has paths).
  *     Then answer (repeat raw POSTs until n images, or one JSON with all):
  *       curl --data-binary @out.png -H 'content-type: image/png' \
  *         'http://127.0.0.1:8783/gen/respond?id=<id>'
