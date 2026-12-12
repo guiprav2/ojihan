@@ -12,9 +12,9 @@ debug bridge. This mode exists to remove two dependencies:
   running, the model weights must be downloaded, and the two workflows must be
   available.
 
-The entry point is [`run-opencode-comfyui.sh`](../run-opencode-comfyui.sh). It is
-not the intended way to run the project; think of it as a self-contained local
-harness mode.
+The entry point is [`run.sh`](../run.sh), a thin wrapper around
+[`run-opencode-comfyui.sh`](../run-opencode-comfyui.sh). It is not the intended
+way to run the project; think of it as a self-contained local harness mode.
 
 ## Architecture
 
@@ -84,23 +84,24 @@ matches the game's own prompt split.
 
 Nothing in this mode should affect the default game.
 
-- **Browser:** `run-opencode-comfyui.sh` opens
-  `http://127.0.0.1:8794/?mode=comfy`. That page sets
-  `sessionStorage.ojihanMode = "comfy"` for the tab; navigation inside the tab
-  keeps it. A normal tab opened without that query keeps the original behavior.
-  Open `?mode=default` to reset a tab.
-- **Host helpers:** `run-opencode-comfyui.sh` writes `.ojihan-run/mode` with
-  `comfy`. `bin/portrait.mjs` and `bin/inspect-image.mjs` use tag prompts only
-  when that file says `comfy`; otherwise they use the original prose prompts.
+- **Browser:** `run.sh` opens `http://127.0.0.1:8794/?mode=comfy`. That page
+  sets `sessionStorage.ojihanMode = "comfy"` for the tab; navigation inside the
+  tab keeps it. A normal tab opened without that query keeps the original
+  behavior. Open `?mode=default` to reset a tab.
+- **Host helpers:** `run.sh` writes `.ojihan-run/mode` with `comfy`.
+  `bin/portrait.mjs` and `bin/inspect-image.mjs` use tag prompts only when that
+  file says `comfy`; otherwise they use the original prose prompts.
 - **Bridge:** `bin/comfy-bridge.mjs` refuses to start unless
   `.ojihan-run/mode` says `comfy`, so it cannot accidentally run in a default
   game.
 - **Controllers:** `controllers/NewGame.js` branches on the tab mode;
   `controllers/Life.js` stores `appearance_tags` only in this mode;
   `controllers/Saves.js` reads the `?mode=comfy` query.
-- **Shutdown:** Ctrl+C in the attached TUI, normal TUI exit, and
-  `./run-opencode-comfyui.sh --stop` stop the monitors, delete the game session,
-  stop the bridge and both game servers, and remove the mode file.
+- **Shutdown:** by default `run.sh` is a supervisor; Ctrl+C in that terminal
+  stops the monitors, deletes the game session, stops the bridge and both game
+  servers, and removes the mode file. `./run.sh --stop` does the same without
+  starting anything. With `--attach`, exiting the game-master TUI runs the same
+  shutdown.
 
 The preset's `appearance_tags` and the profile's `appearance_tags` are inert
 outside this mode.
@@ -243,15 +244,17 @@ matter to the game.
 
 1. Install OpenCode and configure a provider/model (DeepSeek, local, or any
    other). `opencode models` lists what is available.
-2. Run `./run-opencode-comfyui.sh`. It installs the `opencode-monitors` plugin if
-   needed, creates/reuses the `ses_ojihan_game` session with the
+2. Run `./run.sh`. It installs the `opencode-monitors` plugin if needed,
+   creates/reuses the `ses_ojihan_game` session with the
    `.opencode/agents/ojihan.md` agent, and asks the agent to arm the two
    persistent monitors.
 3. Start/keep ComfyUI running. The script checks it and warns if
    `http://127.0.0.1:8188` is unreachable.
-4. The script opens the `?mode=comfy` tab and attaches the game-master TUI.
-5. Ctrl+C (or exiting the TUI) shuts everything down. `--no-attach` leaves the
-   servers and session running; `--stop` shuts them down later.
+4. The script opens the `?mode=comfy` tab. It then stays in the foreground as a
+   supervisor and prints the attach command.
+5. Ctrl+C in the supervisor terminal shuts everything down. `--attach` runs the
+   game-master TUI instead; `--no-attach` starts everything and returns, leaving
+   it running until `./run.sh --stop`.
 
 `OJIHAN_MODEL=provider/model` overrides the model for the game-master session.
 `OJIHAN_COMFY_URL` changes the ComfyUI URL. `OJIHAN_WEB_PORT` changes the static
