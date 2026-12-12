@@ -22,3 +22,9 @@
   kind: food
   energy: 10
   minutes: 20
+- id: souffle
+  name: Soufflé pancakes
+  price: 1200
+  kind: food
+  energy: 14
+  minutes: 30

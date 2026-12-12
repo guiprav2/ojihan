@@ -5,13 +5,21 @@
  *
  * Layout (default: <project>/.ojihan-dbg/):
  *   meta.json          port, pid, clientConnected, startedAt
- *   events.ndjson      append-only event stream (player chat, client lifecycle, rpc)
+ *   events.ndjson      append-only event stream (player chat, client lifecycle, rpc, gen)
+ *   gen/<id>/          pending image jobs (refs + meta.json)
  *   rpc/req-<id>.json  harness → server → browser
  *   rpc/res-<id>.json  browser → server → harness
  *
  * The harness can also skip the files and POST /rpc directly:
  *   curl -s localhost:8783/rpc -H 'content-type: application/json' \
  *     -d '{"op":"chat.say","args":{"from":"cindy","text":"Welcome home, Master."}}'
+ *
+ * Image generation (browser POST /portrait) is fulfilled by the harness with Grok Imagine:
+ *   events.ndjson → {"type":"gen","op":"request",...} (bin/watch-gen.mjs → ACTION_REQUIRED)
+ *   curl --data-binary @out.png -H 'content-type: image/png' 'localhost:8783/gen/respond?id=<id>'
+ *   curl -X POST -H 'content-type: application/json' -d '{"images":["data:image/png;base64,..."]}' \
+ *     'localhost:8783/gen/respond?id=<id>'
+ *   curl -X POST 'localhost:8783/gen/fail?id=<id>&error=<short reason>'
  *
  * Usage:
  *   node bin/dbgserver.mjs [--port 8783] [--dir .ojihan-dbg] [--host 127.0.0.1]
@@ -23,8 +31,6 @@ import fssync from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import os from 'node:os';
 
 let __dirname = path.dirname(fileURLToPath(import.meta.url));
 let PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -50,6 +56,7 @@ function usage() {
 Harness RPC: write rpc/req-<id>.json, wait for rpc/res-<id>.json
              or POST /rpc {op, args, timeoutMs}
 Events:      append-only events.ndjson (GET /events?since=<ms>)
+Gen:         POST /portrait → queue; answer with /gen/respond or /gen/fail
 Browser:     ws://<host>:<port>${WS_PATH}
   Auth is bind-to-loopback + Origin allowlist (localhost / *.localhost / 127.0.0.1).
 `);
@@ -59,6 +66,14 @@ let writeJsonAtomic = async (file, obj) => {
   let tmp = file + '.tmp.' + process.pid + '.' + crypto.randomUUID();
   await fs.writeFile(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
   await fs.rename(tmp, file);
+};
+
+let sniffMime = buf => {
+  if (buf[0] === 0x89 && buf[1] === 0x50) return 'image/png';
+  if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
+  if (buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+  if (buf.slice(0, 3).toString() === 'GIF') return 'image/gif';
+  return 'application/octet-stream';
 };
 
 let isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -113,6 +128,34 @@ async function main() {
   let primary = null;
   /** @type {Map<string, { resolve: Function, reject: Function, timer: NodeJS.Timeout }>} */
   let pending = new Map();
+  /** Image jobs waiting on the harness (Grok Imagine). key = id */
+  let genDir = path.join(dbgDir, 'gen');
+  await fs.mkdir(genDir, { recursive: true });
+  /** @type {Map<string, { id: string, n: number, kind: string, prompt: string, refs: string[], aspect: string, images: string[], resolve: Function, reject: Function, timer: NodeJS.Timeout, dir: string, at: string }>} */
+  let genJobs = new Map();
+  let GEN_TIMEOUT_MS = Number(process.env.OJIHAN_GEN_TIMEOUT_MS) || 600000;
+
+  let settleGen = (id, fn) => {
+    let job = genJobs.get(id);
+    if (!job) return false;
+    clearTimeout(job.timer);
+    genJobs.delete(id);
+    fn(job);
+    fs.rm(job.dir, { recursive: true, force: true }).catch(() => {});
+    return true;
+  };
+
+  let listPendingGen = () =>
+    [...genJobs.values()].map(({ id, n, kind, prompt, refs, aspect, images, at }) => ({
+      id,
+      n,
+      kind,
+      prompt,
+      refs,
+      aspect,
+      have: images.length,
+      at,
+    }));
 
   function refreshClients() {
     for (let c of [...clients]) if (c.readyState !== 1) clients.delete(c);
@@ -252,42 +295,100 @@ async function main() {
         res.writeHead(200, { 'Content-Type': out.result.type || 'application/octet-stream', 'Content-Length': bytes.length, 'Content-Disposition': `attachment; filename="${path.basename(vfsPath).replace(/"/g, '')}"` });
         return res.end(bytes);
       }
-      // Picture candidates (the new-game portrait, phone photos): POST /portrait {prompt, n: 1|2|4, refs?: [data URL] (up to 2; ref: one)} → {images: [data URLs]}.
-      // With ref (the player's portrait) it is an image edit, so the photo shows the same person.
-      // Runs the OLTR image generator on the host (OJIHAN_IMAGE_EDIT), so the API key never reaches the page.
+      // Picture candidates (new-game portrait, phone photos, mirror): queue for the harness (Grok Imagine).
+      // POST /portrait {prompt, n: 1|2|4, kind?, aspect?, refs?: [data URL], ref?: data URL} → {images: [data URLs]}
+      // With refs (the player's portrait) the harness should image_edit so the photo shows the same person.
       if (url.pathname === '/portrait' && req.method === 'POST') {
         if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });
         let body = JSON.parse((await readBody(req)) || '{}');
         let n = [1, 2, 4].includes(Number(body.n)) ? Number(body.n) : 1;
         let prompt = String(body.prompt || '').slice(0, 4000);
         if (!prompt.trim()) return json(400, { error: 'prompt required' });
-        let gen = process.env.OJIHAN_IMAGE_EDIT || path.join(os.homedir(), '.claude/skills/image-edit/edit.mjs');
-        let out = await fs.mkdtemp(path.join(os.tmpdir(), 'ojihan-pick-'));
-        let refArgs = [];
+        let kind = String(body.kind || 'portrait').slice(0, 40);
+        let aspect = String(body.aspect || (kind === 'inspect' ? '1:1' : '2:3')).slice(0, 10);
+        let id = crypto.randomUUID();
+        let jobDir = path.join(genDir, id);
+        await fs.mkdir(jobDir, { recursive: true });
+        let refs = [];
         for (let [i, ref] of [...[].concat(body.refs || []), ...(body.ref ? [body.ref] : [])].slice(0, 2).entries()) {
           let m = /^data:image\/(png|jpe?g|webp);base64,(.+)$/s.exec(String(ref || ''));
           if (!m) continue;
-          let refFile = path.join(out, `ref${i}.` + m[1].replace('jpeg', 'jpg'));
+          let refFile = path.join(jobDir, `ref${i}.` + m[1].replace('jpeg', 'jpg'));
           await fs.writeFile(refFile, Buffer.from(m[2], 'base64'));
-          refArgs.push('--ref', refFile);
+          refs.push(refFile);
         }
-        let child = spawn('node', [gen, '--prompt', prompt, '--n', String(n), ...refArgs, '--upsample', '--set', 'steps=12', '--set', 'width=576', '--set', 'height=768', '--out', path.join(out, 'gen'), '--retries', '3'], { stdio: ['ignore', 'pipe', 'pipe'] });
-        let stdout = '';
-        let stderr = '';
-        child.stdout.on('data', b => (stdout += b));
-        child.stderr.on('data', b => (stderr += b));
-        let code = await new Promise(r => child.on('close', r));
-        let files = [];
+        let at = new Date().toISOString();
+        await writeJsonAtomic(path.join(jobDir, 'meta.json'), { id, n, kind, aspect, prompt, refs, at });
+        let images;
         try {
-          files = JSON.parse(stdout.trim().split('\n').at(-1)).files || [];
-        } catch {}
-        await emit('portrait', { op: 'generate', n, refs: refArgs.length / 2, prompt, ok: code === 0 && files.length > 0 });
-        if (code !== 0 || !files.length) return json(502, { error: 'generation failed: ' + stderr.trim().split('\n').at(-1) });
-        let mime = f => ({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' })[path.extname(f).toLowerCase()] || 'image/webp';
-        let images = await Promise.all(files.map(async f => `data:${mime(f)};base64,${(await fs.readFile(f)).toString('base64')}`));
-        await fs.copyFile(path.join(out, 'gen', 'last-response.json'), path.join(dbgDir, 'oltr-last-response.json')).catch(() => {}); // what OLTR actually ran, for debugging
-        await fs.rm(out, { recursive: true, force: true }).catch(() => {});
-        return json(200, { images });
+          images = await new Promise((resolve, reject) => {
+            let timer = setTimeout(() => {
+              settleGen(id, job => job.reject(Object.assign(new Error('timeout'), { code: 'timeout' })));
+            }, GEN_TIMEOUT_MS);
+            genJobs.set(id, { id, n, kind, prompt, refs, aspect, images: [], resolve, reject, timer, dir: jobDir, at });
+            emit('gen', { op: 'request', id, kind, n, aspect, prompt, refs, at }).catch(() => {});
+          });
+        } catch (err) {
+          await emit('gen', { op: 'done', id, kind, ok: false, error: err.code || err.message || String(err) });
+          let code = err.code === 'timeout' ? 504 : 502;
+          return json(code, { error: String(err.message || err), id });
+        }
+        await emit('gen', { op: 'done', id, kind, n: images.length, ok: true });
+        return json(200, { images, id });
+      }
+      // Answer a queued image job. Raw image body appends one result; JSON {images:[data URLs]} settles all at once.
+      //   curl --data-binary @out.png -H 'content-type: image/png' 'localhost:8783/gen/respond?id=<id>'
+      //   curl -X POST -H 'content-type: application/json' -d '{"images":["data:..."]}' 'localhost:8783/gen/respond?id=<id>'
+      if (url.pathname === '/gen/respond' && req.method === 'POST') {
+        if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });
+        let id = url.searchParams.get('id');
+        if (!id) return json(400, { error: 'id required' });
+        let job = genJobs.get(id);
+        if (!job) return json(404, { error: 'unknown_request', id });
+        let body = await readBytes(req);
+        if (!body.length) return json(400, { error: 'empty body' });
+        let ctype = String(req.headers['content-type'] || '').split(';')[0].trim();
+        let add = [];
+        if (ctype === 'application/json' || body[0] === 0x7b /* { */) {
+          let parsed;
+          try {
+            parsed = JSON.parse(body.toString('utf8'));
+          } catch {
+            return json(400, { error: 'invalid_json' });
+          }
+          let list = [].concat(parsed.images || parsed.image || []);
+          for (let img of list) {
+            if (!/^data:image\/[\w.+-]+;base64,/.test(String(img || ''))) return json(400, { error: 'image must be a data:image/...;base64 URI' });
+            add.push(String(img));
+          }
+          if (!add.length) return json(400, { error: 'images required' });
+        } else {
+          let mime = url.searchParams.get('mime') || (ctype.startsWith('image/') ? ctype : sniffMime(body));
+          if (!mime.startsWith('image/')) return json(400, { error: 'body must be an image (got ' + mime + ')' });
+          add.push(`data:${mime};base64,${body.toString('base64')}`);
+        }
+        job.images.push(...add);
+        if (job.images.length < job.n) {
+          await emit('gen', { op: 'partial', id, have: job.images.length, n: job.n });
+          return json(200, { ok: true, id, have: job.images.length, n: job.n, done: false });
+        }
+        let images = job.images.slice(0, job.n);
+        settleGen(id, j => j.resolve(images));
+        return json(200, { ok: true, id, have: images.length, n: job.n, done: true });
+      }
+      if (url.pathname === '/gen/fail' && req.method === 'POST') {
+        if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });
+        let id = url.searchParams.get('id');
+        if (!id) return json(400, { error: 'id required' });
+        let error = url.searchParams.get('error') || 'generation_failed';
+        if (!settleGen(id, job => job.reject(Object.assign(new Error(error), { code: 'generation_failed' })))) {
+          return json(404, { error: 'unknown_request', id });
+        }
+        await emit('gen', { op: 'done', id, ok: false, error });
+        return json(200, { ok: true, id, error });
+      }
+      if (url.pathname === '/gen/pending' && req.method === 'GET') {
+        return json(200, { pending: listPendingGen() });
       }
       if (url.pathname === '/rpc' && req.method === 'POST') {
         if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });

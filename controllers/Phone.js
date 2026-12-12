@@ -5,9 +5,11 @@
 //   phone/dates.yaml     [{ id, with, at (game ms), place, note, status: booked|started|missed|cancelled }]
 //
 // An NPC is a contact once profile.line is true (phone.add, after they agree in chat).
+import { ONLY_THESE } from '../other/garments.js';
 let MSGS = 'phone/messages.yaml';
 let READ = 'phone/read.yaml';
 let DATES = 'phone/dates.yaml';
+let GALLERY = 'phone/gallery.yaml'; // pictures he kept without sending: [{ path, shows, at }]
 
 export default class Phone {
   state = {
@@ -74,6 +76,7 @@ export default class Phone {
       let text = this.state.draft.trim();
       if (!key || !text) return;
       this.state.draft = '';
+      globalThis.rawctrls?.audio?.sfx('send');
       let msg = await this.append({ with: key, mine: true, kind: 'text', text });
       this.wake('message', key, { id: msg.id, text });
     },
@@ -83,8 +86,8 @@ export default class Phone {
     selfie: () => {
       if (!this.state.current) return;
       let closet = globalThis.state?.closet;
-      let outfit = closet?.wearingName ? `wearing ${closet.wearingName.toLowerCase()} (${closet.wearingVibe})` : '';
-      this.state.photo = { prompt: `A cute mirror selfie in my bedroom, ${outfit}, playful smile, peace sign`, caption: '', candidates: [], gallery: this.gallery(), picks: [], selected: [], change: '', generating: 0, refining: false, error: '' };
+      let outfit = closet?.wearingVibe ? `, wearing ${closet.wearingVibe}` : '';
+      this.state.photo = { prompt: `A cute mirror selfie in my bedroom${outfit}, playful smile, peace sign.${outfit ? ' ' + ONLY_THESE : ''}`, caption: '', candidates: [], gallery: this.gallery(), picks: [], selected: [], change: '', generating: 0, refining: false, error: '' };
     },
 
     closePhoto: () => { if (!this.state.photo?.generating) this.state.photo = null },
@@ -126,9 +129,10 @@ export default class Phone {
       d.update();
       try {
         let pl = this.life.player;
-        let refs = refine ? await Promise.all(from.map(x => this.toDataUrl(x.src))) : pl.ref ? [await this.dataUrl(pl.ref)] : [];
-        let prompt = text; // exactly what he typed, nothing added
-        let res = await fetch('http://127.0.0.1:8783/portrait', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, prompt, refs }) });
+        let genRef = this.life.genRef?.() || pl.body || pl.ref;
+        let refs = refine ? await Promise.all(from.map(x => this.toDataUrl(x.src))) : genRef ? [await this.dataUrl(genRef)] : [];
+        let prompt = refine ? text : `${text}${genRef === pl.body ? ` ${ONLY_THESE} Strip every garment from the reference and replace with only the outfit described.` : ''}`;
+        let res = await fetch('http://127.0.0.1:8783/portrait', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, kind: refine ? 'phone_refine' : 'phone', aspect: '2:3', prompt, refs }) });
         let out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error || 'HTTP ' + res.status);
         let shows = refine ? [from.map(x => x.shows).filter(Boolean).join(' / '), text].filter(Boolean).join(', then: ') : text;
@@ -142,6 +146,27 @@ export default class Phone {
     },
 
     // Tap a picture (new or sent before) to select it; tap again to drop it.
+    // Keep the selected new pictures in the gallery (the picker's "sent before" row) without sending them.
+    savePhotos: async () => {
+      let box = this.state.photo;
+      let fresh = (box?.selected || []).filter(x => !x.path);
+      if (!fresh.length) return;
+      for (let x of fresh) {
+        let blob = await (await fetch(x.src)).blob();
+        let ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif' }[blob.type] || '.webp';
+        let path = `phone/media/${crypto.randomUUID()}${ext}`;
+        await this.m.vfs.withLock(path, lease => this.m.vfs.writeBlob(path, blob, { lease }));
+        await this.life.blobUrl(path);
+        await this.m.yaml.appendYamlItem(GALLERY, { path, shows: x.shows || '', at: this.m.clock.iso() });
+        box.candidates = box.candidates.filter(c => c.src !== x.src); // it's in the gallery now
+      }
+      await this.sync();
+      box.gallery = this.gallery();
+      box.picks = [];
+      this.photoPicks();
+      this.life.notice(`Saved ${fresh.length} to your gallery ♡`);
+    },
+
     togglePhoto: id => {
       let box = this.state.photo;
       if (!box) return;
@@ -167,6 +192,7 @@ export default class Phone {
         sent.push({ path, shows: x.shows });
       }
       this.state.photo = null;
+      globalThis.rawctrls?.audio?.sfx('send');
       let ids = [];
       for (let [i, x] of sent.entries()) {
         let last = i === sent.length - 1;
@@ -293,6 +319,10 @@ export default class Phone {
       let src = this.life.urls.get(m.path);
       if (src) out.push({ path: m.path, src, shows: m.shows || '', chosen: false });
     }
+    for (let m of [...(this.saved || []), ...(globalThis.rawctrls?.closet?.mirrors || [])].sort((a, b) => String(b.at).localeCompare(String(a.at)))) {
+      let src = this.life.urls.get(m.path);
+      if (src && !seen.has(m.path)) seen.add(m.path), out.push({ path: m.path, src, shows: m.shows || '', chosen: false }); // mirror pictures from the dressing room
+    }
     return out;
   }
 
@@ -350,7 +380,11 @@ export default class Phone {
   async sync() {
     if (!this.m) return;
     let { yaml } = this.m;
-    [this.msgs, this.read, this.dates] = await Promise.all([yaml.readList(MSGS), yaml.readYaml(READ, {}), yaml.readList(DATES)]);
+    [this.msgs, this.read, this.dates, this.saved] = await Promise.all([yaml.readList(MSGS), yaml.readYaml(READ, {}), yaml.readList(DATES), yaml.readList(GALLERY)]);
+    await Promise.all((this.saved || []).map(x => this.life?.blobUrl(x.path)));
+    let theirs = this.msgs.filter(m => !m.mine).length;
+    if (this.theirs != null && theirs > this.theirs) globalThis.rawctrls?.audio?.sfx('receive'); // a new LINE message from someone
+    this.theirs = theirs;
     this.read ||= {};
     await Promise.all(this.msgs.filter(m => m.path).map(m => this.life?.blobUrl(m.path)));
     this.build();

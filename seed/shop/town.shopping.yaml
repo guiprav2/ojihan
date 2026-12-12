@@ -1,25 +1,7 @@
-- id: thigh_highs
-  name: Striped thigh-high socks
-  price: 990
-  kind: item
-  note: pink and white
-- id: choker
-  name: Velvet choker
-  price: 1200
-  kind: item
-- id: cat_ears
-  name: Cat-ear headband
-  price: 880
-  kind: item
 - id: perfume
   name: Peach perfume (mini)
   price: 2800
   kind: item
-- id: lingerie
-  name: Lace panties set
-  price: 2400
-  kind: item
-  note: black
 - id: nail_polish
   name: Nail polish (sakura pink)
   price: 700

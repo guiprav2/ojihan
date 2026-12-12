@@ -34,7 +34,7 @@ export default class NewGame {
       this.state.ready = true;
     },
 
-    back: () => void (location.href = this.base()),
+    back: () => history.pushState(null, '', this.base()),
 
     // <input type=file> change: use their own picture.
     upload: async ev => {
@@ -53,7 +53,7 @@ export default class NewGame {
 
     pickFile: () => document.querySelector('#portrait_upload')?.click(),
 
-    // Generate 1, 2 or 4 portraits from the typed appearance with OLTR (through the local bridge).
+    // Generate 1, 2 or 4 portraits from the typed appearance via the bridge (harness → Grok Imagine).
     // Each batch replaces the last one; keep going until one feels like him.
     generate: async n => {
       let s = this.state;
@@ -63,7 +63,7 @@ export default class NewGame {
       s.generating = n;
       d.update();
       try {
-        let res = await fetch('http://127.0.0.1:8783/portrait', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, prompt: this.prompt() }) });
+        let res = await fetch('http://127.0.0.1:8783/portrait', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, kind: 'newgame', aspect: '2:3', prompt: this.prompt() }) });
         let out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error || 'HTTP ' + res.status);
         s.candidates = out.images.map((src, i) => ({ i, src, chosen: false }));
@@ -110,7 +110,8 @@ export default class NewGame {
         await yaml.writeYaml('game/brief.yaml', { description: s.brief.trim(), guidelines: s.guidelines.trim(), applied: false, progress: {}, notes: '', created_at: new Date().toISOString() });
         let name = s.saveName.trim() || `${player.name}'s secret life`;
         await saves.addSave({ id, name, player_name: player.name, created_at: new Date().toISOString(), played_at: new Date().toISOString() });
-        location.href = `${this.base()}game?save=${encodeURIComponent(id)}`;
+        // Full load: Life is a singleton; pushState into game would keep the previous save's this.m.
+        location.assign(`${this.base()}game?save=${encodeURIComponent(id)}`);
       } catch (err) {
         s.error = String(err?.message || err);
         s.busy = false;

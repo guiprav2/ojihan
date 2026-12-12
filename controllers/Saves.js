@@ -11,7 +11,14 @@ export default class Saves {
   };
 
   actions = {
+    // The title and new-game screens' heart pattern drifts up and to the left, one tile (180px) every 20 s: a slow, gentle drift.
+    panBackground: el => {
+      if (!el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      el.animate([{ backgroundPosition: '0px 0px' }, { backgroundPosition: '-180px -180px' }], { duration: 20000, iterations: Infinity, easing: 'linear' });
+    },
+
     init: async () => {
+      post('audio.init').catch(() => {}); // so the title screen's buttons click, and the music is fetched early
       try {
         this.m = await import('../other/saves.js');
         await this.load();
@@ -22,9 +29,10 @@ export default class Saves {
     },
 
     // Clean paths (no .html): `serve` 301s foo.html?save=… to /foo and drops the query.
-    newGame: () => void (location.href = this.base() + 'newgame'),
+    newGame: () => history.pushState(null, '', this.base() + 'newgame'),
 
-    open: id => void (location.href = `${this.base()}game?save=${encodeURIComponent(id)}`),
+    // Full load when opening a save: Life/VFS are singletons and keep the previous save across SPA pushState.
+    open: id => location.assign(`${this.base()}game?save=${encodeURIComponent(id)}`),
 
     // Two clicks: the first arms the button, the second deletes the save and its database.
     remove: async id => {

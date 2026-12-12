@@ -24,6 +24,7 @@ let ACTS = 'game/acts.yaml';
 let PLAYER = 'player/profile.yaml';
 let CHAT = 'chat/messages.yaml';
 let EVENTS = 'events/events.yaml';
+let PLANS = 'events/plans.yaml'; // promises to be somewhere: { id, title, at (ms), place, with?, note? }
 let HIDDEN = ['home', 'sleeping', 'working_offsite']; // states in which an NPC is nowhere the player can be
 let FOLLOW = ['with_player'];
 let PERIODS = { 1: ['09:00', '10:30'], 2: ['10:40', '12:10'], 3: ['13:00', '14:30'], 4: ['14:40', '16:10'], 5: ['16:20', '17:50'] };
@@ -78,6 +79,7 @@ export default class Life {
     areaName: '',
     roomMenu: false,
     nearby: [], // { id, name, icon, closed, people, current }
+    talkTo: null, // who his lines go to when he names no one (Talk to them): { key, name, portrait }
     present: [], // NPCs in the player's place: { key, name, look, known, portrait, following }
     following: [],
     map: [], // [{ id, name, tagline, icon, cls, iconCls, places: [{ id, name, icon, blurb, hours, closed, current, adult, people }] }]
@@ -114,9 +116,14 @@ export default class Life {
 
   actions = {
     init: async () => {
-      if (this.m) return;
       let save = new URLSearchParams(location.search).get('save');
-      if (!save) return void (location.href = this.base());
+      if (!save) return void history.pushState(null, '', this.base());
+      // Controllers survive SPA navigations. A different ?save= must not reuse the old VFS/session.
+      if (this.m) {
+        if (this.state.save === save) return;
+        location.reload();
+        return;
+      }
       let [vfs, yaml, npc, events, clock, saves] = await Promise.all([import('../other/vfs.js'), import('../other/yaml.js'), import('../other/npc.js'), import('../other/npc-events.js'), import('../other/clock.js'), import('../other/saves.js')]);
       vfs.useSave(save);
       this.m = { vfs, yaml, npc, events, clock };
@@ -160,11 +167,20 @@ export default class Life {
         await this.reload();
         this.emit('game', 'setup', { token: 'setup|' + save + '|' + (brief.created_at || ''), save, name: this.state.saveName, setup: this.state.setup, brief, player: this.playerCard() });
       }
+      // Wardrobe base (player/body): needed for mirror/phone gens. Wake the harness once per save if missing.
+      if (this.player.ref && !this.player.body) {
+        this.emit('player', 'body_needed', {
+          token: 'body|' + save + '|' + (this.player.ref || ''),
+          ref: this.player.ref,
+          appearance: this.player.appearance || '',
+          note: 'Generate a full-body wardrobe base from player/ref (black bra + black panties only, nothing else). Store with player.setBody {base64, mime}.',
+        });
+      }
       this.ticker = setInterval(() => this.tick().catch(err => console.warn('[life] tick', err)), 3000);
       this.tick();
     },
 
-    toLauncher: () => void (location.href = this.base()),
+    toLauncher: () => history.pushState(null, '', this.base()),
     refresh: () => this.reload(),
     contextNow: () => this.context(),
     setLinked: on => { this.state.linked = !!on },
@@ -183,8 +199,18 @@ export default class Life {
     openMe: () => this.actions.tab('purse'),
 
     toggleRoomMenu: () => { this.state.roomMenu = !this.state.roomMenu },
+    // The places menu never runs past the bottom of the window: cap it at the room left below its top edge.
+    fitMenu: el => {
+      let fit = () => { if (!el.isConnected) return removeEventListener('resize', fit); el.style.maxHeight = Math.max(160, innerHeight - el.getBoundingClientRect().top - 12) + 'px'; };
+      requestAnimationFrame(fit);
+      addEventListener('resize', fit);
+    },
 
-    refreshMap: () => this.buildMap(),
+    // The "Open now only" box: its change event can run before wf-checked writes the value back, so it passes the value along.
+    refreshMap: checked => {
+      if (typeof checked === 'boolean') this.state.mapOpenOnly = checked;
+      this.buildMap();
+    },
 
     go: async id => this.moveTo(id),
 
@@ -199,6 +225,7 @@ export default class Life {
         if (!this.state.draft.includes(tag.trim())) this.state.draft = (tag + this.state.draft).trimStart();
       } else this.notice(`Talking to ${this.lookOf(p)}`);
       this.addressed = key;
+      this.state.talkTo = { key, name: p.known ? p.name : this.lookOf(p), portrait: this.refUrl(p.ref) };
       setTimeout(() => document.querySelector('textarea[placeholder^="Say something"]')?.focus(), 30);
     },
 
@@ -207,6 +234,7 @@ export default class Life {
       if (p) this.state.profile = await this.profileCard(p);
     },
     closeProfile: () => { this.state.profile = null },
+    stopTalking: () => { this.addressed = ''; this.state.talkTo = null },
 
     bindLog: el => {
       this.logEl = el;
@@ -329,6 +357,18 @@ export default class Life {
       return { ref };
     },
 
+    // player.setBody {base64, mime} | {path}: full-body wardrobe base (minimal underwear).
+    // Used as the Imagine reference for mirror / phone outfit gens so clothes don't bleed from the face portrait.
+    // May be replaced (unlike the face portrait).
+    setPlayerBody: async ({ base64, mime, path } = {}) => {
+      let body = path;
+      if (base64) body = (await this.storeBlob(`player/body${this.ext(mime)}`, base64, mime)).path;
+      if (!body) throw new Error('player.setBody requires base64 + mime, or path');
+      await this.m.yaml.updateYaml(PLAYER, cur => ({ ...(cur || {}), body }));
+      await this.reload();
+      return { body };
+    },
+
     // chat.say {from?: npc key | narrator, text, time?}: said where the speaker stands.
     say: async ({ from, text = '', time } = {}) => {
       if (!String(text).trim()) throw new Error('chat.say requires text');
@@ -449,6 +489,28 @@ export default class Life {
       return item;
     },
 
+    // plan.add {title, at: "HH:MM" (today, or tomorrow if past) | "YYYY-MM-DD HH:MM", place, with?, note?, id?}:
+    //   something Yuki agreed to that isn't a booked date ("two o'clock, out back"). Shown under Upcoming until an hour past.
+    addPlan: async (p = {}) => {
+      if (!p.title || !p.at || !p.place) throw new Error('plan.add: title, at and place required');
+      if (!this.places[p.place]) throw new Error('plan.add: unknown place ' + p.place);
+      let at = this.planTime(p.at);
+      let id = p.id || 'plan-' + Math.random().toString(36).slice(2, 8);
+      let item = { id, title: String(p.title), at, place: p.place, ...(p.with ? { with: String(p.with) } : {}), ...(p.note ? { note: String(p.note) } : {}) };
+      await this.m.yaml.updateYaml(PLANS, list => [...(list || []).filter(x => x.id !== id), item]);
+      await this.reload();
+      return { ...item, when: this.m.clock.label(new Date(at)) };
+    },
+
+    // plan.done {id}: kept, cancelled or moot.
+    donePlan: async ({ id } = {}) => {
+      await this.m.yaml.updateYaml(PLANS, list => (list || []).filter(x => x.id !== id));
+      await this.reload();
+      return true;
+    },
+
+    plansList: () => (this.plans || []).map(p => ({ ...p, when: this.m.clock.label(new Date(p.at)) })),
+
     clearEvent: async ({ id } = {}) => {
       await this.m.yaml.updateYaml(EVENTS, list => (list || []).filter(x => x.id !== id));
       await this.reload();
@@ -526,36 +588,48 @@ export default class Life {
   /** A fresh save: the seed (places, template, acts, closet, purse, goals) plus the player from setup. */
   async seedIfEmpty() {
     let { vfs, yaml } = this.m;
-    if (await vfs.exists(STATE)) return;
-    let index = JSON.parse(await this.fetchText('seed/index.json'));
-    for (let p of index) {
-      let text = await this.fetchText('seed/' + p);
-      await vfs.withLock(p, lease => vfs.write(p, text, { lease }), { actor: 'seed' });
+    if (!(await vfs.exists(STATE))) {
+      let index = JSON.parse(await this.fetchText('seed/index.json'));
+      for (let p of index) {
+        let text = await this.fetchText('seed/' + p);
+        await vfs.withLock(p, lease => vfs.write(p, text, { lease }), { actor: 'seed' });
+      }
+      await yaml.ensureDir('chat');
     }
-    await yaml.ensureDir('chat');
+    // Always ensure the player profile is complete from setup (NewGame may have written only {ref},
+    // and a raced second init used to bail after STATE existed and leave a thin profile).
+    await this.ensurePlayerFromSetup();
+  }
+
+  /** Fill missing player fields from game/setup.yaml; keep ref/body/stats when already set. */
+  async ensurePlayerFromSetup() {
+    let { yaml } = this.m;
     let setup = await yaml.readYaml(SETUP, null);
     if (!setup) {
       let presets = await import('../other/presets.js');
       await yaml.writeYaml(SETUP, (setup = presets.setupFrom(await presets.loadPreset('ojihan'))));
     }
     let pl = setup.player || {};
-    let cur = await yaml.readYaml(PLAYER, null);
+    let cur = (await yaml.readYaml(PLAYER, null)) || {};
+    if (cur.name && cur.appearance !== undefined && cur.personality !== undefined && cur.stats) return;
     await yaml.writeYaml(PLAYER, {
-      name: pl.name || 'Yuki',
-      full_name: pl.full_name || pl.name || 'Yuki',
-      age: Math.max(18, Number(pl.age) || 18),
-      gender: pl.gender || 'man (femboy)',
-      pronouns: pl.pronouns || 'he/him',
-      major: pl.major || 'Undeclared',
-      year: pl.year || 1,
-      appearance: pl.appearance || '',
-      personality: pl.personality || '',
-      limits: [].concat(pl.limits || []),
-      location: 'room.bedroom',
-      ...(cur?.ref ? { ref: cur.ref } : {}),
-      stats: { energy: 80, charm: 40, grades: 60, rumours: 5 },
-      daily: {},
-      covers: {},
+      name: cur.name || pl.name || 'Yuki',
+      full_name: cur.full_name || pl.full_name || pl.name || cur.name || 'Yuki',
+      age: Math.max(18, Number(cur.age || pl.age) || 18),
+      gender: cur.gender || pl.gender || 'man (femboy)',
+      pronouns: cur.pronouns || pl.pronouns || 'he/him',
+      major: cur.major || pl.major || 'Undeclared',
+      year: cur.year || pl.year || 1,
+      appearance: cur.appearance || pl.appearance || '',
+      personality: cur.personality || pl.personality || '',
+      limits: [].concat(cur.limits || pl.limits || []),
+      location: cur.location || 'room.bedroom',
+      ...(cur.ref || pl.ref ? { ref: cur.ref || pl.ref } : {}),
+      ...(cur.body ? { body: cur.body } : {}),
+      stats: cur.stats || { energy: 80, charm: 40, grades: 60, rumours: 5 },
+      ...(cur.stats_at ? { stats_at: cur.stats_at } : {}),
+      daily: cur.daily || {},
+      covers: cur.covers || {},
     });
   }
 
@@ -628,15 +702,21 @@ export default class Life {
 
   async reload() {
     let { yaml, npc } = this.m;
-    let [game, player, messages, npcs, brief, events] = await Promise.all([yaml.readYaml(STATE, {}), yaml.readYaml(PLAYER, {}), yaml.readList(CHAT), npc.listNpcs(), yaml.readYaml(BRIEF, null), yaml.readList(EVENTS)]);
+    let [game, player, messages, npcs, brief, events, plans] = await Promise.all([yaml.readYaml(STATE, {}), yaml.readYaml(PLAYER, {}), yaml.readList(CHAT), npc.listNpcs(), yaml.readYaml(BRIEF, null), yaml.readList(EVENTS), yaml.readList(PLANS)]);
     this.player = player || {};
     this.npcs = npcs;
     this.cast = Object.fromEntries(npcs.map(p => [p.key, p]));
     this.events = events;
+    this.plans = plans;
     await Promise.all([player?.ref, ...npcs.map(p => p.ref)].filter(r => r && !this.isUrl(r)).map(r => this.blobUrl(r)));
     let s = this.state;
     s.chapter = game?.chapter || '';
     s.place = player?.location || 'room.bedroom';
+    if (s.place !== this.musicPlace) {
+      this.musicPlace = s.place;
+      let at = s.place;
+      post('audio.init', at).then(() => post('audio.place', at)).catch(err => console.warn('[life] audio', err));
+    }
     let pl = this.places[s.place] || {};
     s.placeName = pl.name || s.place;
     s.area = pl.area || 'room';
@@ -649,12 +729,17 @@ export default class Life {
     s.regulars = people.filter(x => x.known && regular(this.cast[x.key]));
     s.known = people.filter(x => x.known && !regular(this.cast[x.key])).sort((a, b) => String(this.cast[b.key].met_at || '').localeCompare(String(this.cast[a.key].met_at || '')));
     s.present = people.filter(x => x.here);
+    if (s.talkTo && !s.present.some(x => x.key === s.talkTo.key)) (this.addressed = ''), (s.talkTo = null); // they walked off
     globalThis.rawctrls?.shop?.refresh?.();
     if (!!this.player.sleeping !== !!s.sleeping) this.showSleep();
     s.following = people.filter(x => x.following);
     this.messages = messages;
     s.count = messages.length;
     // Each place keeps its own conversation: the chat shows what was said here (and every payment).
+    let heard = messages.filter(m => m.from !== 'me' && m.from !== 'narrator' && m.kind !== 'money' && (!m.location || m.location === s.place)).length; // someone spoke here: a soft chime
+    if (this.heard != null && this.heardAt === s.place && heard > this.heard) globalThis.rawctrls?.audio?.sfx('receive');
+    this.heard = heard;
+    this.heardAt = s.place;
     let shown = messages.filter(m => !m.location || m.location === s.place || m.kind === 'money').slice(-200).map(m => this.messageCard(m));
     let grew = shown.length > s.shown.length;
     s.shown = shown;
@@ -720,6 +805,7 @@ export default class Life {
       dislikes: close ? [].concat(p.dislikes || []).slice(0, 6) : [],
       moments: mems.filter(x => x.kind !== 'note').slice(-8).reverse().map(x => ({ when: x.when || x.day || '', text: x.text })),
       hasLine: !!p.line,
+      here: this.state.present.some(x => x.key === p.key), // standing next to him: the card offers Talk to
     };
   }
 
@@ -727,7 +813,7 @@ export default class Life {
     let base = { id: m.id, text: m.text, time: m.time };
     if (m.kind === 'money') return { ...base, kind: 'money', amountLabel: (m.amount > 0 ? '+' : '−') + this.yen(Math.abs(m.amount)) };
     if (m.kind === 'fade') return { ...base, kind: 'fade' };
-    if (m.from === 'me') return { ...base, kind: 'me' };
+    if (m.from === 'me') { let t = m.to && this.cast[m.to]; return { ...base, kind: 'me', toName: t ? (t.known ? t.name : this.lookOf(t)) : '' }; }
     if (m.from === 'narrator' || !this.cast[m.from]) return { ...base, kind: 'narrator' };
     let p = this.cast[m.from];
     return { ...base, kind: 'npc', from: p.key, name: p.known ? p.name : this.cap(this.lookOf(p)), portrait: this.refUrl(p.ref) };
@@ -764,7 +850,7 @@ export default class Life {
   placeCard(id) {
     let p = this.places[id] || {};
     let people = this.peopleAt(id).length;
-    return { id, name: p.name || id, icon: p.icon || 'nf-fa-location_dot', blurb: p.blurb || '', hours: p.hours === 'always' ? 'Open 24h' : p.hours || '', closed: !this.isOpen(p), current: id === this.state.place, adult: !!p.adult, people };
+    return { id, name: p.name || id, icon: p.icon || 'nf-fa-location_dot', blurb: p.blurb || '', hours: p.hours === 'always' ? 'Open 24h' : p.hours || '', closed: !this.isOpen(p), closedLabel: this.isOpen(p) ? '' : this.opensLabel(p), current: id === this.state.place, adult: !!p.adult, people };
   }
 
   buildMoves() {
@@ -819,7 +905,7 @@ export default class Life {
     let next = this.classNext(here, now);
     if (!cls && next) out.push({ id: 'class-next', kind: 'class', icon: 'nf-fa-clock', title: `${next.course} starts at ${next.start}`, text: here.name });
     if (this.happyHour(here, now)) out.push({ id: 'happy', kind: 'venue', icon: 'nf-md-glass_cocktail', title: 'Happy hour!', text: `Drinks half price until ${here.happy_hour.split('-')[1]}` });
-    for (let dt of globalThis.state?.phone?.upcoming || []) out.push({ id: 'date-' + dt.id, kind: 'eyes', icon: 'nf-fa-calendar_heart', title: `Date with ${dt.name} · ${dt.time}`, text: dt.placeName + (dt.note ? ' · ' + dt.note : ''), ...(dt.place !== s.place ? { action: 'Go there', go: dt.place, emit: false } : {}) });
+    out.push(...this.upcoming(now));
     let t = now.getTime();
     for (let e of this.events) if (e.until > t && (e.place === s.place || e.place === '*')) out.push({ id: e.id, kind: e.kind, icon: e.icon || (e.kind === 'eyes' ? 'nf-fa-eye' : e.kind === 'news' ? 'nf-fa-bullhorn' : 'nf-fa-star'), title: e.title, text: e.text, ...(e.action ? { action: e.action } : {}), ...(e.go ? { go: e.go } : {}), ...(e.once ? { once: true } : {}) });
     return out;
@@ -881,18 +967,20 @@ export default class Life {
     let from = s.place;
     let p = this.places[id];
     if (!p || id === from) return false;
-    if (!this.isOpen(p)) return this.notice(`${p.name} is closed right now (${p.hours}).`), false;
+    if (!this.isOpen(p)) return globalThis.rawctrls?.audio?.sfx('prohibited'), this.notice(`${p.name} is closed right now (${p.hours}).`), false;
     let cover = p.price?.cover || 0;
     let day = this.m.clock.day();
     if (cover && this.player.covers?.[id] !== day) {
-      if ((globalThis.state?.wallet?.balance || 0) < cover) return this.notice(`The cover at ${p.name} is ${this.yen(cover)}. Your purse says no.`), false;
+      if ((globalThis.state?.wallet?.balance || 0) < cover) return this.notice(`The cover at ${p.name} is ${this.yen(cover)}. Your purse says no.`), globalThis.rawctrls?.audio?.sfx('prohibited'), false;
       await post('wallet.spend', { amount: cover, reason: `Cover charge · ${p.name}`, key: `cover|${id}|${day}` });
     }
+    globalThis.rawctrls?.audio?.sfx('steps');
     let travel = this.places[from]?.area === p.area ? 2 : 15;
     await this.m.yaml.updateYaml(PLAYER, cur => ({ ...(cur || {}), location: id, covers: cover ? { ...(cur?.covers || {}), [id]: day } : cur?.covers || {} }));
     let followers = this.state.following.map(x => x.key);
     for (let k of followers) await this.m.npc.patchRuntime(k, { location: id });
     this.addressed = '';
+    this.state.talkTo = null;
     await this.advanceTime(travel);
     await this.reload();
     this.state.tab = 'here';
@@ -964,9 +1052,10 @@ export default class Life {
   }
 
   async sendChat(text, { move } = {}) {
+    globalThis.rawctrls?.audio?.sfx('send');
     let mentions = this.mentionsIn(text);
-    let msg = await this.appendMessage('me', text, move ? { move } : {});
     let target = mentions[0] || (this.cast[this.addressed]?.runtime?.location === this.state.place ? this.addressed : '');
+    let msg = await this.appendMessage('me', text, { ...(move ? { move } : {}), ...(target ? { to: target } : {}) });
     let wake;
     let mode;
     if (mentions.length) {
@@ -983,8 +1072,8 @@ export default class Life {
     this.emit('chat', 'player', { id: msg.id, text, time: msg.time, ...(move ? { move } : {}), mode, wake, ...(target ? { addressing: target } : {}), context: this.context() });
   }
 
-  async appendMessage(from, text, { time, location, kind, id = crypto.randomUUID(), move, amount } = {}) {
-    let msg = { id, from, text, time: time || this.m.clock.hm(), at: this.m.clock.iso(), location: location ?? this.state.place, ...(kind ? { kind } : {}), ...(move ? { move } : {}), ...(amount != null ? { amount } : {}) };
+  async appendMessage(from, text, { time, location, kind, id = crypto.randomUUID(), move, amount, to } = {}) {
+    let msg = { id, from, text, time: time || this.m.clock.hm(), at: this.m.clock.iso(), location: location ?? this.state.place, ...(kind ? { kind } : {}), ...(move ? { move } : {}), ...(amount != null ? { amount } : {}), ...(to ? { to } : {}) };
     await this.m.yaml.appendYamlItem(CHAT, msg);
     await this.reload();
     return msg;
@@ -1019,7 +1108,8 @@ export default class Life {
         age: this.player.age || 18,
         pronouns: this.player.pronouns || 'he/him',
         outfit: closet?.wearingName || '',
-        outfit_vibe: closet?.wearingVibe || '',
+        outfit_vibe: closet?.wearingVibe || '', // what anyone can see, outer layers first (closet.outfit has every layer's spec)
+        exposure: closet?.exposure ?? null, // 0 bundled up … 100 barely there
         made_up: this.player.daily?.makeup === this.m?.clock?.day(),
         ...(this.player.stats || {}),
         money: wallet?.balance ?? null,
@@ -1057,9 +1147,15 @@ export default class Life {
     let steps = [
       { label: 'Unpacking at Sunny Heights', done: true },
       { label: this.player.ref ? 'Your portrait ♡' : 'Drawing your portrait', done: !!this.player.ref },
+      { label: this.player.body ? 'Wardrobe base ♡' : 'Drawing your wardrobe base', done: !!this.player.body },
       { label: 'The town wakes up (the meta-NPC reads your brief)', done },
     ];
     return { portrait: this.player.ref ? this.refUrl(this.player.ref) : '', done, note: done ? 'Everything is ready. Go get them, cutie.' : brief.progress?.note || (this.state.linked ? 'The meta-NPC is reading your brief…' : 'Waiting for the harness to connect…'), pct: Math.round((steps.filter(x => x.done).length / steps.length) * 100), steps };
+  }
+
+  /** Face portrait for UI; body (wardrobe base) preferred for outfit image gens. */
+  genRef() {
+    return this.player.body || this.player.ref || '';
   }
 
   peopleAt(id) {
@@ -1073,6 +1169,14 @@ export default class Life {
     return a <= b ? t >= a && t < b : t >= a || t < b;
   }
 
+  /** A closed place's "Opens 10:00" (or "Opens in 25m" when it's close). */
+  opensLabel(p, now = this.m?.clock?.now() || new Date()) {
+    if (!p?.hours || p.hours === 'always') return '';
+    let start = p.hours.split('-')[0].trim();
+    let wait = (this.toMin(start) - (now.getHours() * 60 + now.getMinutes()) + 1440) % 1440;
+    return wait <= 60 ? `Opens in ${wait}m` : `Opens ${start}`;
+  }
+
   happyHour(p, now = this.m?.clock?.now() || new Date()) {
     return !!p?.happy_hour && this.isOpen({ hours: p.happy_hour }, now);
   }
@@ -1084,6 +1188,60 @@ export default class Life {
       if (a && (c.days || []).includes(now.getDay()) && t >= this.toMin(a) && t < this.toMin(b)) return { course: c.course, period: c.period, start: a, end: b, ...(c.teacher ? { teacher: c.teacher } : {}) };
     }
     return null;
+  }
+
+  /** Upcoming: today's dates and plans, and the next class anywhere on campus, soonest first, each with a way there. */
+  upcoming(now) {
+    let s = this.state;
+    let t = now.getTime();
+    let hm = ms => this.m.clock.hm(new Date(ms));
+    let soon = ms => { let m = Math.round((ms - t) / 60000); return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)}h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`; };
+    let endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
+    let horizon = Math.max(endOfDay.getTime(), t + 6 * 3600000); // the rest of today, or the next six hours after dark
+    let items = [];
+    let go = place => (place && place !== s.place ? { action: 'Go there', go: place, emit: false } : {});
+    let placeName = id => this.places[id]?.name || id;
+    for (let dt of globalThis.rawctrls?.phone?.dates || []) {
+      if (!['booked', 'started'].includes(dt.status) || dt.at > horizon || t - dt.at > 3600000) continue;
+      let who = this.cast[dt.with] ? this.nameOf(this.cast[dt.with]) : dt.with;
+      items.push({ at: dt.at, id: 'date-' + dt.id, kind: 'eyes', icon: 'nf-fa-calendar_heart', title: `Date with ${who} · ${hm(dt.at)}`, text: `${placeName(dt.place)} · ${soon(dt.at)}${dt.note ? ' · ' + dt.note : ''}`, ...go(dt.place) });
+    }
+    for (let p of this.plans || []) {
+      if (p.at > horizon || t - p.at > 3600000) continue;
+      let who = p.with && this.cast[p.with] ? ' · ' + this.nameOf(this.cast[p.with]) : '';
+      items.push({ at: p.at, id: 'plan-' + p.id, kind: 'eyes', icon: 'nf-fa-location_dot', title: `${p.title} · ${hm(p.at)}`, text: `${placeName(p.place)}${who} · ${soon(p.at)}${p.note ? ' · ' + p.note : ''}`, ...go(p.place) });
+    }
+    let cls = this.nextClassAnywhere(now);
+    if (cls && cls.place !== s.place) items.push({ at: cls.at, id: 'class-up', kind: 'class', icon: 'nf-fa-chalkboard_user', title: `${cls.course} · ${cls.start}`, text: `${placeName(cls.place)} · ${soon(cls.at)}`, ...go(cls.place) });
+    return items.sort((a, b) => a.at - b.at).map(({ at, ...x }) => x);
+  }
+
+  /** The soonest class starting within 90 minutes (or under way for under 15), on any campus room. */
+  nextClassAnywhere(now) {
+    let t = now.getHours() * 60 + now.getMinutes();
+    let best = null;
+    for (let [id, p] of Object.entries(this.places)) {
+      for (let c of p.classes || []) {
+        let [a] = PERIODS[c.period] || [];
+        if (!a || !(c.days || []).includes(now.getDay())) continue;
+        let d = this.toMin(a) - t;
+        if (d > 90 || d < -15) continue;
+        if (!best || d < best.d) best = { d, place: id, course: c.course, start: a, at: now.getTime() + d * 60000 };
+      }
+    }
+    return best;
+  }
+
+  planTime(at) {
+    let str = String(at).trim();
+    let now = this.m.clock.now();
+    let m = str.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/);
+    if (m) { let d = new Date(m[1] + 'T00:00:00'); d.setHours(+m[2], +m[3], 0, 0); return d.getTime(); }
+    m = str.match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) throw new Error('plan.add: at must be "HH:MM" or "YYYY-MM-DD HH:MM"');
+    let d = new Date(now); d.setHours(+m[1], +m[2], 0, 0);
+    if (d.getTime() < now.getTime() - 3600000) d.setDate(d.getDate() + 1);
+    return d.getTime();
   }
 
   classNext(p, now = this.m?.clock?.now() || new Date()) {

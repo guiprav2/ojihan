@@ -6,11 +6,14 @@
 // food and drink are had on the spot (energy, a few minutes); items go in his bag. When he asks a clerk for
 // something not on the list, the meta-NPC decides whether they find it; if they do, shop.stock adds it with
 // a price, and from then on it is on the shelf at that price.
+import { STORES } from '../other/garments.js';
+
 let KINDS = ['item', 'food', 'drink'];
 let ICONS = { item: 'nf-md-shopping', food: 'nf-md-food_variant', drink: 'nf-fa-mug_saucer' };
 
 export default class Shop {
   state = {
+    stores: [], // clothes shops here (other/garments.js), opened as the boutique: { key, name, icon }
     items: [], // the current place's: { id, name, priceLabel, price, kind, note, icon, afford }
     place: '',
     placeName: '',
@@ -131,6 +134,7 @@ export default class Shop {
     s.place = place;
     s.placeName = life.state.placeName;
     s.open = life.isOpen(life.places[place] || {});
+    s.stores = Object.entries(STORES).filter(([, x]) => x.place === place).map(([key, x]) => ({ key, name: x.name, icon: x.icon }));
     s.items = (this.lists[place] || []).map(x => ({ id: x.id, name: x.name, price: x.price, priceLabel: life.yen(x.price), kind: x.kind || 'item', note: x.note || '', icon: x.icon || ICONS[x.kind || 'item'], afford: balance >= x.price }));
     d.update();
   }

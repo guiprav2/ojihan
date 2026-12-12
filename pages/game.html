@@ -30,6 +30,7 @@
     <div
       class="gfont-[Quicksand] bg-[#fff4fa] text-[#6b2d5c]"
       wf-onattach="post('life.init')"
+      wf-ondetach="(rawctrls.life.musicPlace = null, post('audio.stop'))"
     >
       <div
         class="flex h-dvh flex-col"
@@ -394,6 +395,7 @@
                 class="absolute left-5 top-full z-30 mt-1 max-h-[60vh] w-80 overflow-y-auto rounded-2xl border-2 border-[#f6c6de] bg-white p-2 shadow-[0_12px_30px_-10px_rgba(255,95,168,0.5)]"
                 wf-if="state.life.roomMenu"
                 hidden=""
+                wf-onattach="post('life.fitMenu', _1)"
               >
                 <div
                   class="px-2 pb-1 pt-1 gfont-[Fredoka] text-[11px] font-semibold uppercase tracking-[0.25em] text-[#a67a98] max-w-full truncate"
@@ -413,8 +415,8 @@
                   ></i
                   ><span class="flex-1 truncate gfont-[Fredoka] font-medium"
                     >{{r.name}}</span
-                  ><span class="max-w-24 truncate text-[11px] text-[#a67a98]"
-                    >{{r.closed ? "Closed" : r.people ? r.people + " here" : ""}}</span
+                  ><span class="max-w-28 truncate text-[11px] text-[#a67a98]"
+                    >{{r.closed ? (r.closedLabel || "Closed") : r.people ? r.people + " here" : ""}}</span
                   ><i
                     class="nf nf-fa-circle text-[6px] text-[#ff5fa8]"
                     wf-if="r.current"
@@ -453,9 +455,9 @@
                 wf-if="state.life.present.length"
               >
                 <button
-                  class="flex shrink-0 items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white py-0.5 pl-0.5 pr-2.5 hover:border-[#ff8cc6]"
+                  class="flex shrink-0 items-center gap-1.5 rounded-full border border-[#f6c6de] bg-white py-0.5 pl-0.5 pr-2.5 hover:border-[#ff8cc6] cursor-zoom-in"
                   wf-map="p of state.life.present"
-                  wf-onclick="post('life.mention', p.key)"
+                  wf-onclick="post('life.openProfile', p.key)"
                   wf-title="p.known ? p.name : 'Someone you don’t know yet'"
                   value=""
                 >
@@ -591,8 +593,14 @@
                   wf-if="m.kind === 'me'"
                 >
                   <span
-                    class="px-1 text-[11px] text-[#c9a6bd] max-w-24 truncate"
-                    >{{m.time}}</span
+                    class="flex max-w-72 items-center gap-1 px-1 text-[11px] text-[#c9a6bd]"
+                    ><span
+                      class="flex min-w-0 items-center gap-1 text-[#ff8cc6]"
+                      wf-if="m.toName"
+                      ><i class="nf nf-fa-comment_dots shrink-0"></i
+                      ><span class="max-w-52 truncate">to {{m.toName}}</span
+                      ><span class="shrink-0">·</span></span
+                    ><span class="shrink-0">{{m.time}}</span></span
                   >
                   <div
                     class="rounded-3xl rounded-br-md bg-gradient-to-br from-[#ff9fd0] to-[#ff6fb3] px-4 py-2 leading-relaxed text-white shadow-[0_6px_16px_-8px_rgba(255,95,168,0.8)] max-h-96 overflow-hidden text-xl"
@@ -652,8 +660,8 @@
               class="shrink-0 border-t-2 border-dashed border-[#f6c6de] bg-[#fff8fc] p-3"
             >
               <div
-                class="mb-2 flex flex-col gap-1.5"
-                wf-if="state.shop.items.length"
+                class="mb-2 flex flex-col gap-1.5 min-w-0"
+                wf-if="state.shop.items.length || state.shop.stores.length"
               >
                 <div class="flex items-center gap-2 px-1 text-sm">
                   <i class="nf nf-fa-store text-[#ff8cc6]"></i
@@ -667,8 +675,25 @@
                     >Closed</span
                   >
                 </div>
-                <div class="flex gap-2 max-h-24 flex-wrap overflow-y-auto pb-1">
+                <div
+                  class="flex gap-2 pb-1 flex-nowrap overflow-x-auto pt-1 min-w-0"
+                >
                   <button
+                    class="flex shrink-0 items-center gap-2 rounded-2xl bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-3 py-1.5 text-left text-white shadow-[0_6px_14px_-8px_rgba(255,95,168,0.9)] hover:-translate-y-0.5"
+                    wf-map="st of state.shop.stores"
+                    wf-onclick="post('closet.openBoutique', st.key)"
+                    value=""
+                  >
+                    <i class="nf text-lg" wf-class="{{st.icon}}"></i
+                    ><span class="flex flex-col leading-tight"
+                      ><span
+                        class="max-w-36 truncate gfont-[Fredoka] text-sm font-semibold"
+                        >{{st.name}}</span
+                      ><span class="text-[11px] opacity-90"
+                        >Browse &amp; try on</span
+                      ></span
+                    ></button
+                  ><button
                     class="flex shrink-0 items-center gap-2 rounded-2xl border-2 border-[#ffd1e8] bg-white px-3 py-1.5 text-left hover:-translate-y-0.5 hover:border-[#ff8cc6] disabled:opacity-40 disabled:hover:translate-y-0"
                     wf-map="x of state.shop.items"
                     wf-onclick="post('shop.buy', x.id)"
@@ -704,6 +729,29 @@
                   <i class="nf" wf-class="{{a.icon}}"></i
                   ><span class="max-w-32 truncate">{{a.label}}</span>
                 </button>
+              </div>
+              <div
+                class="mb-1.5 flex items-center gap-2 px-1 text-sm text-[#a67a98]"
+                wf-if="state.life.talkTo"
+              >
+                <i class="nf nf-fa-comment_dots text-[#ff8cc6]"></i
+                ><span class="shrink-0">Talking to</span
+                ><span
+                  class="flex min-w-0 items-center gap-1.5 rounded-full border-2 border-[#ff8cc6] bg-[#fff0f7] py-0.5 pl-0.5 pr-1 font-semibold text-[#ff5fa8]"
+                  ><img
+                    class="size-5 shrink-0 rounded-full object-cover object-[50%_15%]"
+                    src="../media/silhouette.svg"
+                    wf-src="state.life.talkTo.portrait || 'media/silhouette.svg'" /><span
+                    class="max-w-56 truncate"
+                    >{{state.life.talkTo.name}}</span
+                  ><button
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs hover:bg-white"
+                    wf-onclick="post('life.stopTalking')"
+                    title="Talk to the room"
+                    value=""
+                  >
+                    <i class="nf nf-fa-xmark"></i></button
+                ></span>
               </div>
               <div class="relative flex items-end gap-2">
                 <textarea
@@ -745,7 +793,7 @@
                   class="accent-[#ff5fa8]"
                   wf-checked="state.life.mapOpenOnly"
                   value="on"
-                  wf-onchange="post('life.refreshMap')"
+                  wf-onchange="post('life.refreshMap', event.target.checked)"
                 />Open now only</label
               >
             </div>
@@ -806,9 +854,9 @@
                   </div>
                   <div class="flex shrink-0 flex-col items-end text-[11px]">
                     <span
-                      class="max-w-24 truncate"
+                      class="max-w-28 truncate"
                       wf-class="{{r.closed ? 'text-[#e58aa8]' : 'text-[#3fb488]'}}"
-                      >{{r.closed ? "Closed" : r.hours}}</span
+                      >{{r.closed ? "Closed · " + (r.closedLabel || r.hours) : r.hours}}</span
                     ><span
                       class="max-w-20 truncate text-[#a67a98]"
                       wf-if="r.people"
@@ -1112,55 +1160,275 @@
               </div>
             </aside>
             <div class="flex min-w-0 flex-1 flex-col overflow-y-auto p-5">
-              <div class="flex items-center gap-2">
-                <i class="nf nf-md-hanger text-xl text-[#ff8cc6]"></i
-                ><span class="gfont-[Fredoka] text-lg font-semibold"
-                  >My closet</span
-                ><span class="text-sm text-[#a67a98] max-w-md truncate"
-                  >Wearing: {{state.closet.wearingName}}</span
-                >
-              </div>
-              <div
-                class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
-              >
-                <button
-                  class="group relative flex flex-col overflow-hidden rounded-3xl border-2 bg-white text-left transition hover:-translate-y-1 border-[#f6c6de]"
-                  wf-map="o of state.closet.outfits"
-                  wf-onclick="post('closet.wear', o.id)"
-                  wf-class="{{replaces border-[#f6c6de]: o.wearing ? 'border-[#ff5fa8] shadow-[0_0_0_4px_#ffe3f1]' : 'border-[#f6c6de]'}}"
-                  value=""
-                >
-                  <div
-                    class="flex aspect-square items-center justify-center bg-gradient-to-br from-[#fff0f7] to-[#f1f8ff] text-5xl"
+              <div class="flex flex-col gap-4">
+                <div class="flex flex-wrap items-center gap-2">
+                  <i class="nf nf-md-hanger text-xl text-[#ff8cc6]"></i
+                  ><span class="gfont-[Fredoka] text-lg font-semibold"
+                    >Dressing room</span
                   >
-                    <i class="nf text-[#ff8cc6]" wf-class="{{o.icon}}"></i>
-                  </div>
                   <span
-                    class="absolute right-2 top-2 rounded-full bg-[#ff5fa8] px-2 text-[10px] font-bold uppercase text-white"
-                    wf-if="o.wearing"
-                    >On</span
+                    class="max-w-48 truncate rounded-full bg-[#fff0f7] px-2.5 py-0.5 text-xs font-semibold text-[#ff5fa8]"
+                    >{{state.closet.wearingName}}</span
                   >
-                  <div class="p-2.5">
-                    <div
-                      class="gfont-[Fredoka] text-sm font-semibold max-w-full truncate"
+                  <span
+                    class="max-w-24 truncate rounded-full bg-[#f1f8ff] px-2 py-0.5 text-[11px] text-[#5aa9f0]"
+                    wf-map="t of state.closet.vibeTags"
+                    >{{t}}</span
+                  >
+                  <div class="ml-auto flex gap-2">
+                    <button
+                      class="flex items-center gap-1.5 rounded-full border-2 border-[#bcdcff] bg-white px-3 py-1 gfont-[Fredoka] text-sm font-semibold text-[#5aa9f0] hover:bg-[#f1f8ff] disabled:opacity-50"
+                      wf-onclick="post('closet.mirror')"
+                      wf-disabled="state.closet.mirror.generating"
+                      value=""
                     >
-                      {{o.name}}
-                    </div>
-                    <div
-                      class="text-[11px] text-[#a67a98] max-w-full max-h-8 overflow-hidden line-clamp-2"
+                      <i class="nf nf-md-mirror_variant"></i
+                      ><span class="max-w-28 truncate"
+                        >{{state.closet.mirror.generating ? 'Posing…' : 'Mirror'}}</span
+                      >
+                    </button>
+                    <button
+                      class="flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-3 py-1 gfont-[Fredoka] text-sm font-semibold text-white shadow-[0_6px_14px_-8px_rgba(255,95,168,0.9)] hover:scale-105 disabled:opacity-40"
+                      wf-onclick="post('closet.startSave')"
+                      wf-disabled="!state.closet.worn.length"
+                      value=""
                     >
-                      {{o.vibe}}
-                    </div>
-                    <div class="mt-1 flex gap-1 text-[10px]">
+                      <i class="nf nf-fa-floppy_disk"></i>Save look
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-4 lg:flex-nowrap">
+                  <div
+                    class="min-w-0 flex-1 rounded-3xl border-2 border-[#f6c6de] bg-white p-4 shadow-[4px_4px_0_#ffd6ea]"
+                  >
+                    <p
+                      class="max-h-20 overflow-hidden text-sm italic leading-relaxed text-[#8a5b7c] line-clamp-4"
+                    >
+                      “{{state.closet.wearingVibe}}”
+                    </p>
+                    <div
+                      class="mt-3 flex items-center gap-2 text-[11px] uppercase tracking-wider text-[#a67a98]"
+                    >
+                      <span class="shrink-0">Showing</span>
+                      <div
+                        class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#fff0f7]"
+                      >
+                        <div
+                          class="h-full rounded-full bg-gradient-to-r from-[#8fc9ff] to-[#ff5fa8]"
+                          wf-class="{{'w-[' + state.closet.exposure + '%]'}}"
+                        ></div>
+                      </div>
                       <span
-                        class="max-w-full truncate rounded-full bg-[#fff0f7] px-1.5 text-[#ff5fa8]"
-                        wf-map="t of o.tags"
-                        >{{t}}</span
+                        class="max-w-10 shrink-0 truncate font-semibold text-[#ff5fa8]"
+                        >{{state.closet.exposure}}%</span
                       >
                     </div>
+                    <div class="mt-3 flex flex-wrap gap-1.5">
+                      <div
+                        class="flex min-w-0 items-center gap-1.5 rounded-full border border-[#f6c6de] bg-[#fffafc] py-0.5 pl-0.5 pr-1 text-sm"
+                        wf-map="w of state.closet.worn"
+                      >
+                        <span
+                          class="flex size-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs text-white"
+                          wf-class="{{w.swatch}}"
+                          ><i
+                            class="nf drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]"
+                            wf-class="{{w.icon}}"
+                          ></i
+                        ></span>
+                        <span
+                          class="max-w-16 shrink-0 truncate text-[10px] uppercase tracking-wider text-[#c9a6bd]"
+                          >{{w.slotLabel}}</span
+                        >
+                        <button
+                          class="max-w-40 truncate font-medium hover:text-[#ff5fa8]"
+                          wf-onclick="post('closet.showGarment', w.id)"
+                          value=""
+                        >
+                          {{w.name}}
+                        </button>
+                        <button
+                          class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs text-[#c9a6bd] hover:bg-[#ffe3f1] hover:text-[#ff5fa8]"
+                          wf-onclick="post('closet.takeOff', w.slot)"
+                          title="Take it off"
+                          value=""
+                        >
+                          <i class="nf nf-fa-xmark"></i>
+                        </button>
+                      </div>
+                      <span
+                        class="text-sm italic text-[#c9a6bd]"
+                        wf-if="!state.closet.worn.length"
+                        >Not a stitch on ♡</span
+                      >
+                    </div>
+                    <div
+                      class="mt-3 flex items-center gap-2"
+                      wf-if="state.closet.saving"
+                    >
+                      <input
+                        class="min-w-0 flex-1 rounded-full border-2 border-[#f6c6de] px-3 py-1 text-sm outline-none focus:border-[#ff8cc6]"
+                        placeholder="Name this look… (Date night, Lazy Sunday)"
+                        wf-value="state.closet.saving.name"
+                        wf-onkeydown="event.key === 'Enter' &amp;&amp; post('closet.saveLook')"
+                        wf-onattach="_1.focus()"
+                        value=""
+                      />
+                      <button
+                        class="rounded-full bg-[#ff5fa8] px-3 py-1 gfont-[Fredoka] text-sm font-semibold text-white disabled:opacity-40"
+                        wf-onclick="post('closet.saveLook')"
+                        wf-disabled="!state.closet.saving.name.trim()"
+                        value=""
+                      >
+                        Save
+                      </button>
+                      <button
+                        class="rounded-full border border-[#f6c6de] px-3 py-1 gfont-[Fredoka] text-sm text-[#a67a98]"
+                        wf-onclick="post('closet.cancelSave')"
+                        value=""
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
-                </button>
+                  <div
+                    class="flex w-full shrink-0 flex-col gap-2 lg:w-44"
+                    wf-if="state.closet.mirror.list.length || state.closet.mirror.generating || state.closet.mirror.error"
+                  >
+                    <div
+                      class="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-3xl border-2 border-[#bcdcff] bg-[#f1f8ff] text-sm text-[#5aa9f0]"
+                      wf-if="state.closet.mirror.generating"
+                    >
+                      <i class="nf nf-md-loading animate-spin text-2xl"></i>
+                    </div>
+                    <img
+                      class="aspect-[3/4] w-full cursor-zoom-in rounded-3xl border-2 border-[#bcdcff] object-cover"
+                      wf-if="!state.closet.mirror.generating &amp;&amp; state.closet.mirror.list.length"
+                      wf-src="state.closet.mirror.list[0]?.src"
+                      wf-title="state.closet.mirror.list[0]?.shows"
+                      alt=""
+                    />
+                    <div
+                      class="max-h-10 overflow-hidden text-[11px] text-[#e5709a] line-clamp-2"
+                      wf-if="state.closet.mirror.error"
+                    >
+                      {{state.closet.mirror.error}}
+                    </div>
+                    <div
+                      class="text-[10px] text-[#a67a98]"
+                      wf-if="state.closet.mirror.list.length"
+                    >
+                      Mirror pics are in your phone's photo picker ♡
+                    </div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-2">
+                    <i class="nf nf-md-star_shooting text-lg text-[#b9a2ff]"></i
+                    ><span class="gfont-[Fredoka] font-semibold">My looks</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <div
+                      class="group flex items-center gap-1 rounded-full border-2 bg-white py-0.5 pl-3 pr-1 text-sm border-[#e2d6ff]"
+                      wf-map="l of state.closet.looks"
+                      wf-class="{{replaces border-[#e2d6ff]: l.wearing ? 'border-[#b9a2ff] bg-[#f6f2ff]' : 'border-[#e2d6ff]'}}"
+                    >
+                      <button
+                        class="max-w-44 truncate gfont-[Fredoka] font-semibold text-[#7a5fd0]"
+                        wf-onclick="post('closet.wearLook', l.id)"
+                        value=""
+                      >
+                        {{l.name}}
+                      </button>
+                      <span class="max-w-8 truncate text-[10px] text-[#b9a2ff]"
+                        >{{l.count}}</span
+                      >
+                      <button
+                        class="flex size-5 items-center justify-center rounded-full text-[10px] text-[#c9b8f0] opacity-0 hover:bg-[#ede6ff] group-hover:opacity-100"
+                        wf-onclick="post('closet.deleteLook', l.id)"
+                        title="Forget this look"
+                        value=""
+                      >
+                        <i class="nf nf-fa-xmark"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <i class="nf nf-md-wardrobe text-lg text-[#ff8cc6]"></i
+                    ><span class="gfont-[Fredoka] font-semibold">Wardrobe</span>
+                    <button
+                      class="flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs border-[#f6c6de] text-[#a67a98]"
+                      wf-map="g of state.closet.groups"
+                      wf-onclick="post('closet.setGroup', g.key)"
+                      wf-class="{{replaces border-[#f6c6de] text-[#a67a98]: state.closet.group === g.key ? 'border-[#ff5fa8] bg-[#ff5fa8] text-white' : 'border-[#f6c6de] text-[#a67a98]'}}"
+                      value=""
+                    >
+                      <i class="nf" wf-class="{{g.icon}}"></i
+                      ><span class="max-w-20 truncate">{{g.label}}</span
+                      ><span class="max-w-6 truncate opacity-70"
+                        >{{g.count}}</span
+                      >
+                    </button>
+                  </div>
+                  <div
+                    class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
+                  >
+                    <div
+                      class="group relative flex flex-col overflow-hidden rounded-3xl border-2 bg-white transition hover:-translate-y-1 border-[#f6c6de]"
+                      wf-map="x of state.closet.wardrobe"
+                      wf-class="{{replaces border-[#f6c6de]: x.wearing ? 'border-[#ff5fa8] shadow-[0_0_0_4px_#ffe3f1]' : 'border-[#f6c6de]'}}"
+                    >
+                      <button
+                        class="flex aspect-[4/3] items-center justify-center bg-gradient-to-br text-4xl text-white"
+                        wf-class="{{x.swatch}}"
+                        wf-onclick="post('closet.toggleWear', x.id)"
+                        wf-title="x.wearing ? 'Take it off' : 'Put it on'"
+                        value=""
+                      >
+                        <i
+                          class="nf drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+                          wf-class="{{x.icon}}"
+                        ></i>
+                      </button>
+                      <span
+                        class="pointer-events-none absolute left-2 top-2 rounded-full bg-[#ff5fa8] px-2 text-[10px] font-bold uppercase text-white"
+                        wf-if="x.wearing"
+                        >On</span
+                      >
+                      <button
+                        class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-white/85 text-xs text-[#a67a98] hover:text-[#ff5fa8]"
+                        wf-onclick="post('closet.showGarment', x.id)"
+                        title="Details"
+                        value=""
+                      >
+                        <i class="nf nf-fa-info"></i>
+                      </button>
+                      <div class="p-2.5">
+                        <div
+                          class="max-w-full truncate gfont-[Fredoka] text-sm font-semibold"
+                        >
+                          {{x.name}}
+                        </div>
+                        <div
+                          class="max-w-full truncate text-[11px] text-[#a67a98]"
+                        >
+                          {{x.slotLabel}}{{x.from ? ' · ' + x.from : ''}}
+                        </div>
+                        <div class="mt-1 flex gap-1 text-[10px]">
+                          <span
+                            class="max-w-16 truncate rounded-full bg-[#fff0f7] px-1.5 text-[#ff5fa8]"
+                            wf-map="t of x.tags"
+                            >{{t}}</span
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
+
               <div class="mt-6 flex items-center gap-2">
                 <i class="nf nf-md-bag_personal text-xl text-[#8fc9ff]"></i
                 ><span class="gfont-[Fredoka] text-lg font-semibold"
@@ -1338,6 +1606,14 @@
                 >
                   “{{state.life.profile?.firstImpression}}”
                 </p>
+                <button
+                  class="mt-3 flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-4 py-1.5 gfont-[Fredoka] text-sm font-semibold text-white shadow-[0_6px_14px_-8px_rgba(255,95,168,0.9)] hover:scale-105"
+                  wf-if="state.life.profile?.here"
+                  wf-onclick="post('life.mention', state.life.profile.key)"
+                  value=""
+                >
+                  <i class="nf nf-fa-comment_dots"></i>Talk to them
+                </button>
               </div>
               <button
                 class="flex size-9 shrink-0 items-center justify-center rounded-full text-lg text-[#a67a98] hover:bg-[#fff0f7] hover:text-[#ff5fa8]"
@@ -1464,6 +1740,345 @@
                 <i class="nf nf-fa-at"></i>Call him over
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+      <div
+        class="fixed inset-0 z-[60] flex items-center justify-center bg-[#6b2d5c]/30 p-6 backdrop-blur-md"
+        wf-if="state.closet.garment"
+        wf-onclick="event.target === event.currentTarget &amp;&amp; post('closet.closeGarment')"
+      >
+        <div
+          class="flex max-h-[90dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-[2rem] border-2 border-[#f6c6de] bg-white p-5 shadow-[0_24px_60px_-20px_rgba(255,95,168,0.6)]"
+        >
+          <div class="flex items-start gap-4">
+            <div
+              class="flex size-24 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br text-5xl text-white"
+              wf-class="{{state.closet.garment?.swatch}}"
+            >
+              <i
+                class="nf drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+                wf-class="{{state.closet.garment?.icon}}"
+              ></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div
+                class="max-w-full truncate gfont-[Fredoka] text-2xl font-semibold text-[#ff5fa8]"
+              >
+                {{state.closet.garment?.name}}
+              </div>
+              <div class="max-w-full truncate text-sm text-[#a67a98]">
+                {{state.closet.garment?.slotLabel}} ·
+                {{state.closet.garment?.type}}
+              </div>
+              <div class="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                <span
+                  class="max-w-40 truncate rounded-full bg-[#f1f8ff] px-2 py-0.5 text-[#5aa9f0]"
+                  >{{state.closet.garment?.store}}</span
+                >
+                <span
+                  class="max-w-24 truncate rounded-full bg-[#fff0f7] px-2 py-0.5 font-semibold text-[#ff5fa8]"
+                  wf-if="state.closet.garment?.priceLabel"
+                  >{{state.closet.garment?.priceLabel}}</span
+                >
+                <span
+                  class="max-w-28 truncate rounded-full border border-[#f6c6de] px-2 py-0.5 text-[#a67a98]"
+                  >{{state.closet.garment?.fit}}</span
+                >
+                <span
+                  class="max-w-28 truncate rounded-full border border-[#f6c6de] px-2 py-0.5 text-[#a67a98]"
+                  >{{state.closet.garment?.coverage}} coverage</span
+                >
+                <span
+                  class="max-w-20 truncate rounded-full bg-[#fff0f7] px-2 py-0.5 text-[#ff5fa8]"
+                  wf-map="t of state.closet.garment?.tags || []"
+                  >{{t}}</span
+                >
+              </div>
+            </div>
+            <button
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-lg text-[#a67a98] hover:bg-[#fff0f7] hover:text-[#ff5fa8]"
+              wf-onclick="post('closet.closeGarment')"
+              value=""
+            >
+              <i class="nf nf-fa-xmark"></i>
+            </button>
+          </div>
+          <p
+            class="max-h-16 overflow-hidden text-sm italic text-[#8a5b7c] line-clamp-3"
+          >
+            “{{state.closet.garment?.looks}}”
+          </p>
+          <div class="grid grid-cols-2 gap-3">
+            <div
+              class="rounded-2xl bg-[#fffafc] p-3"
+              wf-map="sd of state.closet.garment?.sides || []"
+            >
+              <div
+                class="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ff8cc6]"
+              >
+                {{sd.label}}
+              </div>
+              <div
+                class="flex justify-between gap-2 border-b border-dashed border-[#f6c6de] py-1 text-xs"
+                wf-map="r of sd.rows"
+              >
+                <span class="shrink-0 text-[#a67a98]">{{r.k}}</span
+                ><span class="max-w-36 truncate text-right font-medium"
+                  >{{r.v}}</span
+                >
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1">
+                <span
+                  class="max-w-full truncate rounded-full bg-white px-2 py-0.5 text-[11px] text-[#8a5b7c] shadow-[0_0_0_1px_#f6c6de]"
+                  wf-map="dt of sd.details"
+                  >{{dt}}</span
+                >
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              class="rounded-full border-2 border-[#ff8cc6] px-4 py-1.5 gfont-[Fredoka] text-sm font-semibold text-[#ff5fa8] hover:bg-[#fff0f7]"
+              wf-if="state.closet.garment?.owned"
+              wf-onclick="post('closet.toggleWear', state.closet.garment.id)"
+              value=""
+            >
+              {{state.closet.garment?.wearing ? 'Take it off' : 'Put it on'}}
+            </button>
+            <button
+              class="rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-4 py-1.5 gfont-[Fredoka] text-sm font-semibold text-white hover:scale-105"
+              wf-if="state.closet.garment?.buyable"
+              wf-onclick="post('closet.buyGarment', state.closet.garment.gid)"
+              value=""
+            >
+              Buy · {{state.closet.garment?.priceLabel}}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-[#6b2d5c]/30 p-4 backdrop-blur-md"
+        wf-if="state.closet.boutique"
+        wf-onclick="event.target === event.currentTarget &amp;&amp; post('closet.closeBoutique')"
+      >
+        <div
+          class="flex h-[90dvh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] border-2 border-[#f6c6de] bg-[#fff8fc] shadow-[0_24px_60px_-20px_rgba(255,95,168,0.6)]"
+        >
+          <div
+            class="flex flex-wrap items-center gap-3 border-b-2 border-dashed border-[#f6c6de] bg-white px-5 py-3"
+          >
+            <i class="nf nf-md-shopping text-2xl text-[#ff8cc6]"></i>
+            <div class="min-w-0">
+              <div
+                class="max-w-xs truncate gfont-[Pacifico] text-2xl text-[#ff5fa8]"
+              >
+                {{state.closet.boutique?.name}}
+              </div>
+              <div class="max-w-md truncate text-xs text-[#a67a98]">
+                {{state.closet.boutique?.blurb}}
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button
+                class="flex items-center gap-1.5 rounded-full border-2 px-3 py-1 gfont-[Fredoka] text-sm font-semibold border-[#f6c6de] text-[#a67a98]"
+                wf-map="st of state.closet.boutique?.stores || []"
+                wf-onclick="post('closet.boutiqueStore', st.key)"
+                wf-class="{{replaces border-[#f6c6de] text-[#a67a98]: state.closet.boutique?.store === st.key ? 'border-[#ff5fa8] bg-[#ff5fa8] text-white' : 'border-[#f6c6de] text-[#a67a98]'}}"
+                value=""
+              >
+                <i class="nf" wf-class="{{st.icon}}"></i
+                ><span class="max-w-28 truncate">{{st.name}}</span>
+              </button>
+            </div>
+            <span
+              class="ml-auto max-w-32 truncate gfont-[Fredoka] text-sm font-semibold text-[#3fb488]"
+              >{{state.wallet.balanceLabel}}</span
+            >
+            <button
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-lg text-[#a67a98] hover:bg-[#fff0f7] hover:text-[#ff5fa8]"
+              wf-onclick="post('closet.closeBoutique')"
+              value=""
+            >
+              <i class="nf nf-fa-xmark"></i>
+            </button>
+          </div>
+          <div class="flex min-h-0 flex-1">
+            <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  class="flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs border-[#f6c6de] text-[#a67a98]"
+                  wf-map="g of state.closet.boutique?.groups || []"
+                  wf-onclick="post('closet.boutiqueGroup', g.key)"
+                  wf-class="{{replaces border-[#f6c6de] text-[#a67a98]: state.closet.boutique?.group === g.key ? 'border-[#ff5fa8] bg-[#ff5fa8] text-white' : 'border-[#f6c6de] text-[#a67a98]'}}"
+                  value=""
+                >
+                  <i class="nf" wf-class="{{g.icon}}"></i
+                  ><span class="max-w-20 truncate">{{g.label}}</span
+                  ><span class="max-w-6 truncate opacity-70">{{g.count}}</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+                <div
+                  class="relative flex flex-col overflow-hidden rounded-3xl border-2 bg-white border-[#f6c6de]"
+                  wf-map="it of state.closet.boutique?.items || []"
+                  wf-class="{{replaces border-[#f6c6de]: it.trying ? 'border-[#b9a2ff] shadow-[0_0_0_4px_#ede6ff]' : 'border-[#f6c6de]'}}"
+                >
+                  <button
+                    class="flex aspect-[4/3] items-center justify-center bg-gradient-to-br text-4xl text-white"
+                    wf-class="{{it.swatch}}"
+                    wf-onclick="post('closet.showGarment', it.gid)"
+                    title="Details"
+                    value=""
+                  >
+                    <i
+                      class="nf drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+                      wf-class="{{it.icon}}"
+                    ></i>
+                  </button>
+                  <span
+                    class="pointer-events-none absolute left-2 top-2 rounded-full bg-[#3fb488] px-2 text-[10px] font-bold uppercase text-white"
+                    wf-if="it.owned"
+                    >Owned</span
+                  >
+                  <span
+                    class="pointer-events-none absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 gfont-[Fredoka] text-xs font-semibold text-[#ff5fa8]"
+                    >{{it.priceLabel}}</span
+                  >
+                  <div class="flex flex-1 flex-col p-2.5">
+                    <div
+                      class="max-w-full truncate gfont-[Fredoka] text-sm font-semibold"
+                    >
+                      {{it.name}}
+                    </div>
+                    <div
+                      class="max-h-8 overflow-hidden text-[11px] text-[#a67a98] line-clamp-2"
+                    >
+                      {{it.looks}}
+                    </div>
+                    <div class="mt-auto flex gap-1.5 pt-2">
+                      <button
+                        class="flex-1 rounded-full border-2 px-2 py-0.5 gfont-[Fredoka] text-xs font-semibold border-[#e2d6ff] text-[#7a5fd0] hover:bg-[#f6f2ff]"
+                        wf-onclick="post('closet.tryOn', it.gid)"
+                        value=""
+                      >
+                        {{it.trying ? 'Take off' : 'Try on'}}
+                      </button>
+                      <button
+                        class="flex-1 rounded-full bg-[#ff5fa8] px-2 py-0.5 gfont-[Fredoka] text-xs font-semibold text-white hover:bg-[#e94d94] disabled:opacity-40"
+                        wf-if="!it.owned"
+                        wf-onclick="post('closet.buyGarment', it.gid)"
+                        wf-disabled="!it.afford"
+                        value=""
+                      >
+                        Buy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside
+              class="flex w-72 shrink-0 flex-col gap-3 overflow-y-auto border-l-2 border-dashed border-[#f6c6de] bg-white p-4"
+            >
+              <div class="flex items-center gap-2">
+                <i class="nf nf-md-mirror_variant text-lg text-[#b9a2ff]"></i
+                ><span class="gfont-[Fredoka] font-semibold">Fitting room</span>
+              </div>
+              <p
+                class="max-h-40 overflow-hidden text-xs italic leading-relaxed text-[#8a5b7c] line-clamp-[9]"
+              >
+                “{{state.closet.boutique?.fittingText}}”
+              </p>
+              <div
+                class="flex items-center gap-2 text-[11px] uppercase tracking-wider text-[#a67a98]"
+              >
+                <span class="shrink-0">Showing</span>
+                <div
+                  class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#fff0f7]"
+                >
+                  <div
+                    class="h-full rounded-full bg-gradient-to-r from-[#8fc9ff] to-[#ff5fa8]"
+                    wf-class="{{'w-[' + (state.closet.boutique?.exposure || 0) + '%]'}}"
+                  ></div>
+                </div>
+                <span
+                  class="max-w-10 shrink-0 truncate font-semibold text-[#ff5fa8]"
+                  >{{state.closet.boutique?.exposure}}%</span
+                >
+              </div>
+              <div
+                class="text-sm italic text-[#c9a6bd]"
+                wf-if="!state.closet.boutique?.fitting?.length"
+              >
+                Pick something and press Try on ♡
+              </div>
+              <div
+                class="flex items-center gap-2 rounded-2xl border border-[#e2d6ff] bg-[#faf7ff] px-3 py-1.5 text-sm"
+                wf-map="f of state.closet.boutique?.fitting || []"
+              >
+                <span class="min-w-0 flex-1 truncate">{{f.name}}</span>
+                <span
+                  class="max-w-16 shrink-0 truncate text-xs text-[#ff5fa8]"
+                  wf-if="!f.owned"
+                  >{{f.priceLabel}}</span
+                >
+                <button
+                  class="shrink-0 rounded-full bg-[#ff5fa8] px-2 py-0.5 gfont-[Fredoka] text-[11px] font-semibold text-white"
+                  wf-onclick="post('closet.buyGarment', f.gid, true)"
+                  value=""
+                >
+                  {{f.owned ? 'Wear' : 'Buy &amp; wear'}}
+                </button>
+              </div>
+              <div
+                class="flex flex-col gap-2"
+                wf-if="state.closet.boutique?.fitting?.length"
+              >
+                <button
+                  class="flex items-center justify-center gap-1.5 rounded-full border-2 border-[#bcdcff] bg-white px-3 py-1 gfont-[Fredoka] text-sm font-semibold text-[#5aa9f0] hover:bg-[#f1f8ff] disabled:opacity-50"
+                  wf-onclick="post('closet.mirror', true)"
+                  wf-disabled="state.closet.mirror.generating"
+                  value=""
+                >
+                  <i class="nf nf-md-camera_iris"></i
+                  ><span class="max-w-40 truncate"
+                    >{{state.closet.mirror.generating ? 'Posing…' : 'Mirror selfie in these'}}</span
+                  >
+                </button>
+                <div
+                  class="flex aspect-[3/4] items-center justify-center rounded-3xl border-2 border-[#bcdcff] bg-[#f1f8ff] text-[#5aa9f0]"
+                  wf-if="state.closet.mirror.generating"
+                >
+                  <i class="nf nf-md-loading animate-spin text-2xl"></i>
+                </div>
+                <img
+                  class="aspect-[3/4] w-full rounded-3xl border-2 border-[#bcdcff] object-cover"
+                  wf-if="!state.closet.mirror.generating &amp;&amp; state.closet.mirror.fittingSrc"
+                  wf-src="state.closet.mirror.fittingSrc"
+                  alt=""
+                />
+                <div
+                  class="max-h-10 overflow-hidden text-[11px] text-[#e5709a] line-clamp-2"
+                  wf-if="state.closet.mirror.error"
+                >
+                  {{state.closet.mirror.error}}
+                </div>
+                <div
+                  class="text-[10px] text-[#a67a98]"
+                  wf-if="state.closet.mirror.fittingSrc"
+                >
+                  Saved to your phone's photo picker ♡
+                </div>
+              </div>
+              <div
+                class="mt-auto text-[11px] text-[#a67a98]"
+                wf-if="state.closet.boutique?.fitting?.length"
+              >
+                Trying on {{state.closet.boutique?.fitting?.length}} ·
+                {{state.closet.boutique?.total}} to buy it all
+              </div>
+            </aside>
           </div>
         </div>
       </div>
@@ -1786,6 +2401,14 @@
                 wf-value="state.phone.photo.caption"
                 wf-onkeydown="event.key === 'Enter' &amp;&amp; post('phone.sendPhoto')"
                 value="" /></label
+            ><button
+              class="flex shrink-0 items-center gap-2 rounded-full border-2 border-[#bcdcff] bg-white px-4 py-2 font-bold text-[#5aa9f0] hover:bg-[#f1f8ff]"
+              wf-if="state.phone.photo?.selected?.some(x =&gt; !x.path)"
+              wf-onclick="post('phone.savePhotos')"
+              title="Keep them without sending"
+              value=""
+            >
+              <i class="nf nf-md-image_plus"></i>Save to gallery</button
             ><button
               class="flex items-center gap-2 rounded-full bg-[#5aa9f0] px-5 py-2 font-bold text-white hover:scale-105"
               wf-onclick="post('phone.sendPhoto')"

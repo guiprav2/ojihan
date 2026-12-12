@@ -32,76 +32,81 @@
       wf-onattach="post('saves.init')"
     >
       <div
-        class="flex min-h-dvh flex-col items-center px-6 py-14"
+        class="flex min-h-dvh flex-col items-center px-6 justify-center py-10"
         style="
           background-image: url('../media/pattern.svg');
           background-size: 180px 180px;
         "
+        wf-onattach="post('saves.panBackground', _1)"
       >
-        <header class="flex flex-col items-center gap-1 text-center">
+        <header class="flex flex-col items-center text-center gap-2">
           <span
-            class="gfont-[Fredoka] text-xs font-semibold uppercase tracking-[0.4em] text-[#ff5fa8]"
+            class="gfont-[Fredoka] font-semibold uppercase text-[#ff5fa8] text-lg tracking-[0.45em]"
             >♡ a femboy's little secret ♡</span
           >
-          <div class="flex items-center gap-3">
-            <i class="nf nf-fa-heart text-2xl text-[#8fc9ff]"></i>
+          <div class="flex items-center gap-6">
+            <i class="nf nf-fa-heart text-[#8fc9ff] text-5xl animate-pulse"></i>
             <h1
-              class="gfont-[Pacifico] text-7xl text-[#ff5fa8] drop-shadow-[3px_3px_0_#ffd6ea]"
+              class="gfont-[Pacifico] text-[#ff5fa8] text-9xl md:text-[11rem] leading-tight drop-shadow-[5px_5px_0_#ffd6ea]"
             >
               Ojihan
             </h1>
-            <i class="nf nf-fa-heart text-2xl text-[#ff8cc6]"></i>
+            <i
+              class="nf nf-fa-heart text-[#ff8cc6] text-5xl animate-pulse [animation-delay:250ms]"
+            ></i>
           </div>
-          <span class="gfont-[Mochiy_Pop_One] text-lg text-[#b9a2ff]"
+          <span class="gfont-[Mochiy_Pop_One] text-[#b9a2ff] text-4xl"
             >おじはん</span
           >
-          <p class="mt-2 max-w-md text-sm text-[#a67a98]">
+          <p class="text-[#a67a98] mt-4 max-w-2xl text-2xl">
             Eighteen, pretty, broke, and very good at making older men open
             their wallets.
           </p>
         </header>
         <button
-          class="mt-10 flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] px-8 py-3 gfont-[Fredoka] text-lg font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,168,0.9)] transition hover:scale-105"
+          class="flex items-center rounded-full bg-gradient-to-br from-[#ff9fd0] to-[#ff5fa8] gfont-[Fredoka] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,168,0.9)] transition hover:scale-105 mt-14 gap-3 px-14 py-5 text-3xl"
           wf-onclick="post('saves.newGame')"
           value=""
         >
           <i class="nf nf-fa-wand_magic_sparkles"></i>New game
         </button>
-        <div class="mt-10 flex w-full max-w-xl flex-col gap-3">
+        <div
+          class="flex w-full flex-col mt-14 max-w-3xl gap-4 max-h-[38vh] overflow-y-auto p-3"
+        >
           <div
-            class="text-center text-sm italic text-[#c9a6bd]"
+            class="text-center italic text-[#c9a6bd] text-xl"
             wf-if="state.saves.ready &amp;&amp; !state.saves.saves.length"
           >
             No saved games yet ♡
           </div>
           <div
-            class="text-center text-sm text-[#e5709a] max-w-full truncate"
+            class="text-center text-[#e5709a] max-w-full truncate text-xl"
             wf-if="state.saves.error"
           >
             {{state.saves.error}}
           </div>
           <div
-            class="flex items-center gap-3 rounded-3xl border-2 border-[#f6c6de] bg-white/90 p-3 pl-5 shadow-[4px_4px_0_#ffd6ea] transition hover:-translate-y-0.5 hover:border-[#ff8cc6]"
+            class="flex items-center rounded-3xl border-2 border-[#f6c6de] bg-white/90 shadow-[4px_4px_0_#ffd6ea] transition hover:-translate-y-0.5 hover:border-[#ff8cc6] shrink-0 gap-4 p-5 pl-7"
             wf-map="s of state.saves.saves"
           >
             <button
-              class="flex min-w-0 flex-1 items-center gap-3 text-left"
+              class="flex min-w-0 flex-1 items-center text-left gap-4"
               wf-onclick="post('saves.open', s.id)"
               value=""
             >
-              <i class="nf nf-fa-bookmark text-xl text-[#ff8cc6]"></i>
+              <i class="nf nf-fa-bookmark text-[#ff8cc6] text-3xl"></i>
               <div class="min-w-0">
                 <div
-                  class="gfont-[Fredoka] text-lg font-semibold max-w-full truncate"
+                  class="gfont-[Fredoka] font-semibold max-w-full truncate text-2xl"
                 >
                   {{s.name}}
                 </div>
-                <div class="text-xs text-[#a67a98] max-w-full truncate">
+                <div class="text-[#a67a98] max-w-full truncate text-base">
                   {{s.player_name}} · played {{s.when}}
                 </div>
               </div></button
             ><button
-              class="shrink-0 rounded-full border px-3 py-1 gfont-[Fredoka] text-xs font-semibold border-[#f6c6de] text-[#a67a98] hover:border-[#e5709a] hover:text-[#e5709a]"
+              class="shrink-0 rounded-full border gfont-[Fredoka] font-semibold border-[#f6c6de] text-[#a67a98] hover:border-[#e5709a] hover:text-[#e5709a] px-5 py-2 text-base"
               wf-onclick="post('saves.remove', s.id)"
               wf-class="{{replaces border-[#f6c6de] text-[#a67a98]: state.saves.confirm === s.id ? 'border-[#e5709a] bg-[#e5709a] text-white' : 'border-[#f6c6de] text-[#a67a98]'}}"
               value=""

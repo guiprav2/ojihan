@@ -7,8 +7,11 @@
  *   session_start / session_resume {messages, save, save_name, unanswered?}: a game page connected.
  *     Re-read game/brief.yaml and meta/notes.yaml when the save changes. `unanswered` lists the
  *     player's lines nobody answered (chat, and phone threads by contact): answer them first.
- *   game_setup {save, brief, setup, player}: a new game. Read the brief, draw the player's portrait,
- *     write your notes, then game.setupDone.
+ *   game_setup {save, brief, setup, player}: a new game. Read the brief; if no player.ref, draw the face
+ *     portrait (Imagine → player.setRef). Always ensure a wardrobe base: full-body in black bra + black
+ *     panties only (Imagine from player/ref → player.setBody). Write notes, then game.setupDone.
+ *   player_body_needed {ref, appearance, note}: save has a face portrait but no player.body. Generate the
+ *     wardrobe base (black bra + panties only) and player.setBody {base64, mime}.
  *   chat {id, text, move?, mode, wake, addressing?, context}: the player said or did something where he is.
  *   player_move {from, to, place, followers, present, crowd?, context}: he walked somewhere; decide who is there.
  *     crowd {min, max, here, add, note}: a club, bar, brothel… where men gather. Fill it: create at least `add` new people
@@ -18,6 +21,14 @@
  *   fade_end {with, context}: he closed the fade-to-black screen; play the afterwards.
  *   phone_message / phone_selfie / phone_date_request {to, npc, state, phone_attention, text?, recent, context}
  *   date_start / date_missed {date, npc, context}
+ *   Clothes: context.player.outfit_vibe is what people can see (exposure 0-100); closet.outfit has every layer's spec.
+ *     closet_change {before, now, exposure, present}: he changed in front of people; react if they'd notice.
+ *     shop_buy with item.kind "garment": he bought clothes at a boutique (item.looks describes it).
+ *     closet.catalog {store?, slot?} lists what boutiques sell; closet.gift {garment | custom, from} when someone buys or
+ *     gives him clothes; closet.wear {items, remove?, replace?} or {look} when the story changes what he has on.
+ *   Plans: whenever Yuki agrees to be somewhere at a time that isn't a phone.date ("two o'clock, out back"),
+ *     record it with plan.add {title, at: "HH:MM"|"YYYY-MM-DD HH:MM", place, with?, note?} so it shows under the
+ *     game's Upcoming list with a Go there button; plan.done {id} once kept or cancelled; plan.list to review.
  *   player_sleep {since, default_wake, place, present, context}: he went to sleep; decide when and how he wakes
  *     (alarm, a call, the man next to him) and call player.wake {at: "HH:MM" | minutes, text}. Without an answer
  *     he wakes by himself at default_wake after 90 real seconds.
@@ -28,7 +39,7 @@
  *   bag_inspect {item, text, recent, context}: he looks at / reads / uses something he carries ("next page",
  *     "check the expiry date"); answer with bag.describe {item, text}, terse, continuing from recent. To show it
  *     ("look closely", "flip it over"): node bin/inspect-image.mjs --item <id> --prompt "<what the picture shows>"
- *     [--text "<caption>"] [--ref <entry id> | --ref none]; by default the item's latest picture is the reference.
+ *     [--text "<caption>"] [--ref <entry id> | --ref none] prints an Imagine prompt + apply steps (no OLTR).
  *   wallet_overdue {bill, balance, short, context}: a bill he couldn't pay.
  *   day_start {day, label, yesterday, context}: a new game day; plan it, write yesterday's diary.
  *
@@ -104,7 +115,7 @@ async function unanswered() {
   return out;
 }
 
-let NAMES = { 'chat|player': 'chat', 'player|move': 'player_move', 'player|act': 'player_act', 'event|action': 'event_action', 'scene|fade_end': 'fade_end', 'game|setup': 'game_setup', 'day|start': 'day_start' };
+let NAMES = { 'chat|player': 'chat', 'player|move': 'player_move', 'player|act': 'player_act', 'player|body_needed': 'player_body_needed', 'player|sleep': 'player_sleep', 'event|action': 'event_action', 'scene|fade_end': 'fade_end', 'game|setup': 'game_setup', 'day|start': 'day_start' };
 
 async function onEvent(ev) {
   if (ev.type === 'client' && ev.op === 'ready') {

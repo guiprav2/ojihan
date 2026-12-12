@@ -31,10 +31,6 @@
   name: Lube (travel size)
   price: 680
   kind: item
-- id: stockings
-  name: Sheer black tights
-  price: 550
-  kind: item
 - id: lip_gloss
   name: Lip gloss (peach)
   price: 480
