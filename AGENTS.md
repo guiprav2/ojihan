@@ -1,5 +1,7 @@
 # Webfoundry Agents Guide (`AGENTS.md`)
 
+> **Ojihan harness:** how to start the game server, debug bridge, and watch monitors — see [`README.md`](./README.md).
+
 This guide explains how **projects inside Webfoundry** are structured and how to use its features.
 
 ---
