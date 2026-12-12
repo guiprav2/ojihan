@@ -31,13 +31,13 @@ AGENT_ID="${OJIHAN_AGENT:-ojihan}"
 RUN_DIR="${OJIHAN_RUN_DIR:-$ROOT/.ojihan-run}"
 MONITORS_FILE="${OPENCODE_MONITORS_STATE_FILE:-$HOME/.local/state/opencode-monitors/monitors.json}"
 
-ATTACH=1
+MODE=supervise
 OPEN_BROWSER=1
 
 for arg in "$@"; do
   case "$arg" in
-    --no-attach) ATTACH=0 ;;
-    --attach) ATTACH=1 ;;
+    --no-attach|--detach) MODE=detach ;;
+    --attach) MODE=attach ;;
     --no-browser) OPEN_BROWSER=0 ;;
     --browser) OPEN_BROWSER=1 ;;
     -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
@@ -53,9 +53,13 @@ die() { warn "$*"; exit 1; }
 mkdir -p "$RUN_DIR"
 
 STOPPED=0
+SUPERVISOR_PID=0
 stop_game() {
   [ "$STOPPED" = 1 ] && return 0
   STOPPED=1
+  if [ "${SUPERVISOR_PID:-0}" != 0 ]; then
+    kill "$SUPERVISOR_PID" 2>/dev/null || true
+  fi
   say "Shutting down Ojihan…"
 
   # Stop this session's persistent monitors by their recorded process IDs.
@@ -103,7 +107,7 @@ if [ "${STOP:-0}" = 1 ]; then
 fi
 
 # Ctrl+C during startup should also clean up partial state.
-if [ "$ATTACH" = 1 ]; then
+if [ "$MODE" != detach ]; then
   trap 'stop_game; exit 130' INT
   trap 'stop_game; exit 143' TERM
   trap 'stop_game; exit 129' HUP
@@ -289,12 +293,25 @@ cat <<EOF
   Attach to the game master with:
     opencode --session $SESSION_ID
 
+  Ctrl+C shuts down OpenCode, the bridge, monitors, and servers.
+
 EOF
 
-if [ "$ATTACH" = 1 ] && [ -t 0 ] && [ -t 1 ]; then
+if [ "$MODE" = detach ]; then
+  exit 0
+fi
+
+trap 'stop_game' EXIT
+if [ "$MODE" = attach ] && [ -t 0 ] && [ -t 1 ]; then
   trap 'stop_game; exit 130' INT
   trap 'stop_game; exit 143' TERM
-  trap 'stop_game' EXIT
-  say "Attaching to the game master session… (Ctrl+C closes the game, bridge, monitors, and session)"
+  say "Attaching to the game master session… (exit the TUI to shut everything down)"
   opencode --session "$SESSION_ID" --auto
+else
+  say "Ojihan is running. Press Ctrl+C to shut everything down."
+  while :; do
+    sleep 3600 &
+    SUPERVISOR_PID=$!
+    wait "$SUPERVISOR_PID"
+  done
 fi

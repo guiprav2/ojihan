@@ -6,15 +6,16 @@ For Webfoundry IDE / `wf` editing rules, see [`AGENTS.md`](./AGENTS.md).
 
 ## Optional local harness mode (OpenCode + ComfyUI)
 
-This setup is switched on only by `run-opencode-comfyui.sh`. Without it the game keeps its
-original prompts and harness behavior; the ComfyUI bridge, tag-style t2i
-prompts, and OpenCode agent are not used. A normal tab opened without
-`?mode=comfy` stays on the original behavior.
+This setup is switched on only by `run.sh` (a thin wrapper for
+`run-opencode-comfyui.sh`). Without it the game keeps its original prompts and
+harness behavior; the ComfyUI bridge, tag-style t2i prompts, and OpenCode agent
+are not used. A normal tab opened without `?mode=comfy` stays on the original
+behavior.
 
 On a machine with Node, OpenCode, and Firefox:
 
 ```bash
-./run-opencode-comfyui.sh
+./run.sh
 ```
 
 It installs the Node dependency if needed, starts the debug bridge, the static
@@ -22,15 +23,18 @@ game server, and the ComfyUI image bridge, ensures the `opencode-monitors`
 plugin is installed, creates or reuses the `ses_ojihan_game` OpenCode session
 with the Ojihan meta-NPC agent
 ([`.opencode/agents/ojihan.md`](./.opencode/agents/ojihan.md)), arms the two
-watchers as persistent monitors, opens the game in Firefox, and attaches to the
-game-master TUI.
+watchers as persistent monitors, and opens the game in Firefox. It then stays in
+the foreground as a supervisor and prints the command to attach to the game
+master.
 
-Useful flags: `--no-attach` (start everything, print the attach command and
-leave it running), `--no-browser`, and `--stop` (stop the servers, ComfyUI
-bridge, monitors, and game session). When the attached game-master TUI exits —
-including Ctrl+C — the wrapper runs the same shutdown, so nothing is left
-running. ComfyUI itself is expected to be running at `http://127.0.0.1:8188`;
-override that with `OJIHAN_COMFY_URL`.
+**Ctrl+C in that terminal shuts everything down**: monitors, OpenCode session,
+bridge, static server, dbgserver, and `.ojihan-run/mode`.
+
+Useful flags: `--attach` (run the game-master TUI in this terminal instead of
+the supervisor), `--no-attach` (start everything and return immediately; it
+keeps running until `./run.sh --stop`), `--no-browser`, and `--stop` (perform
+the same shutdown without starting anything). ComfyUI itself is expected to be
+running at `http://127.0.0.1:8188`; override that with `OJIHAN_COMFY_URL`.
 
 See [`docs/opencode-comfyui.md`](./docs/opencode-comfyui.md) for the internal
 flow, the opt-in toggle, prompt rules, the exact ComfyUI model files and
