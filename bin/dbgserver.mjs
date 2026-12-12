@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 let __dirname = path.dirname(fileURLToPath(import.meta.url));
 let PROJECT_ROOT = path.resolve(__dirname, '..');
 let WS_PATH = '/ojihan';
+let PROGRESS_WS_PATH = '/ojihan-progress';
 
 function parseArgs(argv) {
   let out = { port: 8783, dir: path.join(PROJECT_ROOT, '.ojihan-dbg'), host: '127.0.0.1' };
@@ -127,6 +128,18 @@ async function main() {
   let clients = new Set();
   /** Most recently connected open socket: the RPC target. */
   let primary = null;
+  /** Browser tabs that only receive image-generation progress. */
+  let progressClients = new Set();
+  /** Last progress event, replayed to a tab that connects mid-generation. */
+  let latestProgress = null;
+  let broadcastProgress = data => {
+    latestProgress = { ...data, ts: Date.now() };
+    let msg = JSON.stringify({ type: 'gen_progress', ...latestProgress });
+    for (let ws of progressClients) {
+      if (ws.readyState !== 1) { progressClients.delete(ws); continue; }
+      try { ws.send(msg); } catch {}
+    }
+  };
   /** @type {Map<string, { resolve: Function, reject: Function, timer: NodeJS.Timeout }>} */
   let pending = new Map();
   /** Image jobs waiting on the image bridge (ComfyUI). key = id */
@@ -320,6 +333,7 @@ async function main() {
         }
         let at = new Date().toISOString();
         await writeJsonAtomic(path.join(jobDir, 'meta.json'), { id, n, kind, aspect, prompt, refs, at });
+        broadcastProgress({ id, kind, n, aspect, phase: 'queued', value: 0, max: 0, run: 0, runs: n });
         let images;
         try {
           images = await new Promise((resolve, reject) => {
@@ -330,7 +344,9 @@ async function main() {
             emit('gen', { op: 'request', id, kind, n, aspect, prompt, refs, at }).catch(() => {});
           });
         } catch (err) {
-          await emit('gen', { op: 'done', id, kind, ok: false, error: err.code || err.message || String(err) });
+          let error = err.code || err.message || String(err);
+          await emit('gen', { op: 'done', id, kind, ok: false, error });
+          broadcastProgress({ id, kind, n, phase: 'error', value: 0, max: 0, error });
           let code = err.code === 'timeout' ? 504 : 502;
           return json(code, { error: String(err.message || err), id });
         }
@@ -375,6 +391,7 @@ async function main() {
         }
         let images = job.images.slice(0, job.n);
         settleGen(id, j => j.resolve(images));
+        broadcastProgress({ id, kind: job.kind, n: job.n, phase: 'done', value: images.length, max: job.n });
         return json(200, { ok: true, id, have: images.length, n: job.n, done: true });
       }
       if (url.pathname === '/gen/fail' && req.method === 'POST') {
@@ -382,14 +399,25 @@ async function main() {
         let id = url.searchParams.get('id');
         if (!id) return json(400, { error: 'id required' });
         let error = url.searchParams.get('error') || 'generation_failed';
-        if (!settleGen(id, job => job.reject(Object.assign(new Error(error), { code: 'generation_failed' })))) {
+        let job = genJobs.get(id);
+        if (!settleGen(id, j => j.reject(Object.assign(new Error(error), { code: 'generation_failed' })))) {
           return json(404, { error: 'unknown_request', id });
         }
         await emit('gen', { op: 'done', id, ok: false, error });
+        broadcastProgress({ id, kind: job?.kind, n: job?.n, phase: 'error', value: 0, max: 0, error });
         return json(200, { ok: true, id, error });
       }
       if (url.pathname === '/gen/pending' && req.method === 'GET') {
         return json(200, { pending: listPendingGen() });
+      }
+      // Host image bridge → browser progress stream.
+      if (url.pathname === '/progress' && req.method === 'POST') {
+        if (!isLoopback(req.socket.remoteAddress || '')) return json(401, { error: 'unauthorized' });
+        let body;
+        try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return json(400, { error: 'invalid_json' }); }
+        if (!body.id) return json(400, { error: 'id required' });
+        broadcastProgress(body);
+        return json(200, { ok: true });
       }
       if (url.pathname === '/rpc' && req.method === 'POST') {
         if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });
@@ -413,7 +441,7 @@ async function main() {
   await new Promise(resolve => server.listen(opts.port, opts.host, resolve));
 
   // ---- WebSocket (browser client) ----
-  let wss = new WebSocketServer({ server, path: WS_PATH, maxPayload: 512 * 1024 * 1024 });
+  let wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 * 1024 });
   wss.on('connection', (ws, req) => {
     if (!isLoopback(req.socket.remoteAddress || '') || !allowedOrigin(req.headers.origin)) {
       ws.close(4001, 'unauthorized');
@@ -463,14 +491,45 @@ async function main() {
     ws.on('error', () => {});
   });
 
+  // Read-only progress stream for the game/new-game tabs. Kept separate from the
+  // RPC socket so a second connection never becomes the RPC target.
+  let progressWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+  progressWss.on('connection', (ws, req) => {
+    if (!isLoopback(req.socket.remoteAddress || '') || !allowedOrigin(req.headers.origin)) {
+      ws.close(4001, 'unauthorized');
+      return;
+    }
+    progressClients.add(ws);
+    if (latestProgress) ws.send(JSON.stringify({ type: 'gen_progress', ...latestProgress }));
+    ws.on('message', () => {});
+    ws.on('close', () => progressClients.delete(ws));
+    ws.on('error', () => progressClients.delete(ws));
+  });
+
+  // One upgrade dispatcher for both paths; two path-bound WebSocketServers on
+  // the same HTTP server would make the first one abort the other path with 400.
+  server.on('upgrade', (req, socket, head) => {
+    let pathname = '';
+    try { pathname = new URL(req.url, 'http://x').pathname; } catch { pathname = req.url || ''; }
+    if (pathname === WS_PATH) {
+      wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+    } else if (pathname === PROGRESS_WS_PATH) {
+      progressWss.handleUpgrade(req, socket, head, ws => progressWss.emit('connection', ws, req));
+    } else {
+      socket.destroy();
+    }
+  });
+
   await emit('server', { op: 'start', port: opts.port, pid: process.pid });
   console.log(`[dbgserver] listening on http://${opts.host}:${opts.port}`);
   console.log(`[dbgserver] ws://${opts.host}:${opts.port}${WS_PATH}`);
+  console.log(`[dbgserver] progress ws://${opts.host}:${opts.port}${PROGRESS_WS_PATH}`);
   console.log(`[dbgserver] dbg dir: ${dbgDir}`);
 
   let shutdown = async () => {
     await emit('server', { op: 'stop' }).catch(() => {});
     wss.close();
+    progressWss.close();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 500).unref();
   };
