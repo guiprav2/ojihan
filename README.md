@@ -4,6 +4,38 @@ A Webfoundry game: Yuki’s day in Sakuragaoka. Play in the browser; an external
 
 For Webfoundry IDE / `wf` editing rules, see [`AGENTS.md`](./AGENTS.md).
 
+## Optional local harness mode (OpenCode + ComfyUI)
+
+This setup is switched on only by `run-opencode-comfyui.sh`. Without it the game keeps its
+original prompts and harness behavior; the ComfyUI bridge, tag-style t2i
+prompts, and OpenCode agent are not used. A normal tab opened without
+`?mode=comfy` stays on the original behavior.
+
+On a machine with Node, OpenCode, and Firefox:
+
+```bash
+./run-opencode-comfyui.sh
+```
+
+It installs the Node dependency if needed, starts the debug bridge, the static
+game server, and the ComfyUI image bridge, ensures the `opencode-monitors`
+plugin is installed, creates or reuses the `ses_ojihan_game` OpenCode session
+with the Ojihan meta-NPC agent
+([`.opencode/agents/ojihan.md`](./.opencode/agents/ojihan.md)), arms the two
+watchers as persistent monitors, opens the game in Firefox, and attaches to the
+game-master TUI.
+
+Useful flags: `--no-attach` (start everything, print the attach command and
+leave it running), `--no-browser`, and `--stop` (stop the servers, ComfyUI
+bridge, monitors, and game session). When the attached game-master TUI exits —
+including Ctrl+C — the wrapper runs the same shutdown, so nothing is left
+running. ComfyUI itself is expected to be running at `http://127.0.0.1:8188`;
+override that with `OJIHAN_COMFY_URL`.
+
+See [`docs/opencode-comfyui.md`](./docs/opencode-comfyui.md) for the internal
+flow, the opt-in toggle, prompt rules, the exact ComfyUI model files and
+folders, the two workflows, and the limitations.
+
 ## Quick start (play + harness)
 
 From the project root, start these long-running processes, then open the game in a browser.
@@ -60,13 +92,43 @@ You can also combine their outputs yourself (e.g. `tee`, a small shell loop) and
 | `dbgserver` | port **8783** | RPC (`POST /rpc`), event log, image job queue |
 | `watch-chat` | stdout | Player chat, moves, setup, phone, bag, … |
 | `watch-npc` | stdout | NPC state machine wakeups |
-| `watch-gen` | stdout | Portrait / mirror / phone image jobs |
+| `watch-gen` | stdout | Portrait / mirror / phone image jobs (debugging; the bridge handles them) |
 
 The browser connects to the bridge when a save is open (`clientConnected` in `.ojihan-dbg/meta.json`). RPC fails until a game tab is linked.
 
-## Image generation (harness)
+## Image generation (ComfyUI mode)
 
-`POST /portrait` from the game queues a job; `watch-gen` emits `gen_request`. Fulfill with whatever image model you use, then:
+This section applies only to the opt-in `run-opencode-comfyui.sh` mode. Without it, the original
+prompt helpers and any external harness keep working as before.
+
+`bin/comfy-bridge.mjs` fulfils `POST /portrait` jobs automatically with a local
+ComfyUI server at `http://127.0.0.1:8188` (override with
+`OJIHAN_COMFY_URL`). `run-opencode-comfyui.sh` writes the host toggle `.ojihan-run/mode` and
+starts the bridge; `--stop` removes it.
+
+- No reference images → `comfy-workflows/ojihan-base.json` (SDXL/Danbooru-tag
+  text-to-image; new-game, player, and NPC portraits).
+- One to three references → `comfy-workflows/ojihan-edit.json` (Qwen
+  full-sentence image edit; phone, mirror, refinements, wardrobe base).
+- Keep the styles separate: **all text-to-image prompts are SDXL/Danbooru
+  tags**; natural-language sentences are only for image **edits**. The bridge
+  routes by reference count, which matches the game's own prompt split, and it
+  refuses phone/mirror jobs without a reference instead of falling back to
+  natural-language t2i.
+- The item-inspect prompt is natural-language and realistic; it does not belong
+  to the anime base workflow. Inspect pictures remain harness-side/optional
+  until a realistic t2i workflow (Krea2/Juggernaut) is added.
+- The bridge sets the prompt, width/height (about 1.5 MP at the requested
+  aspect), a random seed, and the reference images. Unused `LoadImage` nodes are
+  removed. It then submits to ComfyUI, waits for the history, and posts each
+  result to `/gen/respond`.
+- Outputs land in `~/m2/soft/ComfyUI/output/ojihan/` with prefix `base` or
+  `edit`.
+- The bridge also handles `player_body_needed` by generating the wardrobe base
+  with the edit workflow and calling `player.setBody`.
+
+If ComfyUI is down, jobs fail with a clear error instead of hanging. The manual
+endpoints are still available:
 
 ```bash
 # one or more images until n is reached
@@ -80,9 +142,8 @@ curl -X POST 'http://127.0.0.1:8783/gen/fail?id=<id>&error=<short reason>'
 curl -s http://127.0.0.1:8783/gen/pending
 ```
 
-Outfit gens prefer `player/body` (wardrobe base: black bra + panties) over the face portrait. On new games, generate that base for `game_setup` / `player_body_needed` and store it with `player.setBody`.
-
-Prompt helpers (print a JSON prompt + apply steps; avoid running them as a blocking subprocess of the same process that must answer `/gen/respond`):
+Prompt helpers for harness-side NPC portraits and item inspection (they print a
+JSON prompt + apply steps):
 
 ```bash
 node bin/portrait.mjs --player

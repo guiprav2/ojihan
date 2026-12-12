@@ -16,6 +16,12 @@ player:
     A slim, pretty eighteen-year-old university boy with a soft androgynous face, big brown eyes
     with long lashes, glossy shoulder-length black hair with a pink streak, a little beauty mark
     under his left eye, smooth skin and long legs he loves to show off in thigh-high socks.
+  # Danbooru/SDXL tags for the portrait workflow; the prose above is still what the
+  # meta-NPC reads. Used only while the player has not edited "How he looks".
+  appearance_tags: >-
+    slim, soft facial features, big brown eyes, long eyelashes,
+    glossy black hair, shoulder-length hair, pink hair streak, mole under eye,
+    smooth skin, long legs, thighhighs
   personality: >-
     Playful, flirty and shameless with men he's hunting; sweet and a bit shy around classmates
     who don't know his secret. Clever with money, terrible at saving it.

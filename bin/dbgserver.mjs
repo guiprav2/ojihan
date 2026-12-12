@@ -14,7 +14,8 @@
  *   curl -s localhost:8783/rpc -H 'content-type: application/json' \
  *     -d '{"op":"chat.say","args":{"from":"cindy","text":"Welcome home, Master."}}'
  *
- * Image generation (browser POST /portrait) is fulfilled by the harness with Grok Imagine:
+ * Image generation (browser POST /portrait) is normally fulfilled by
+ * bin/comfy-bridge.mjs and a local ComfyUI server:
  *   events.ndjson → {"type":"gen","op":"request",...} (bin/watch-gen.mjs → ACTION_REQUIRED)
  *   curl --data-binary @out.png -H 'content-type: image/png' 'localhost:8783/gen/respond?id=<id>'
  *   curl -X POST -H 'content-type: application/json' -d '{"images":["data:image/png;base64,..."]}' \
@@ -128,7 +129,7 @@ async function main() {
   let primary = null;
   /** @type {Map<string, { resolve: Function, reject: Function, timer: NodeJS.Timeout }>} */
   let pending = new Map();
-  /** Image jobs waiting on the harness (Grok Imagine). key = id */
+  /** Image jobs waiting on the image bridge (ComfyUI). key = id */
   let genDir = path.join(dbgDir, 'gen');
   await fs.mkdir(genDir, { recursive: true });
   /** @type {Map<string, { id: string, n: number, kind: string, prompt: string, refs: string[], aspect: string, images: string[], resolve: Function, reject: Function, timer: NodeJS.Timeout, dir: string, at: string }>} */
@@ -295,7 +296,7 @@ async function main() {
         res.writeHead(200, { 'Content-Type': out.result.type || 'application/octet-stream', 'Content-Length': bytes.length, 'Content-Disposition': `attachment; filename="${path.basename(vfsPath).replace(/"/g, '')}"` });
         return res.end(bytes);
       }
-      // Picture candidates (new-game portrait, phone photos, mirror): queue for the harness (Grok Imagine).
+      // Picture candidates (new-game portrait, phone photos, mirror): queue for the image bridge.
       // POST /portrait {prompt, n: 1|2|4, kind?, aspect?, refs?: [data URL], ref?: data URL} → {images: [data URLs]}
       // With refs (the player's portrait) the harness should image_edit so the photo shows the same person.
       if (url.pathname === '/portrait' && req.method === 'POST') {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prepare an item-inspect picture job for the Grok Imagine harness (no OLTR).
+ * Prepare an item-inspect picture job for the image harness (ComfyUI or similar; no OLTR).
  *
  *   node bin/inspect-image.mjs --item <bag id> --prompt "<what the picture shows>"
  *     [--text "<caption>"] [--ref <entry id>|none]
@@ -9,7 +9,7 @@
  *   {ok, action:"imagine", item, prompt, aspect, refs:[abs paths or empty], apply:{...}}
  *
  * If a prior inspect picture exists, its bytes are written under .ojihan-dbg/inspect-refs/
- * and listed in refs for image_edit. Harness: Imagine, vfs.putBlob into closet/inspect/,
+ * and listed in refs for image_edit. Harness: generate, vfs.putBlob into closet/inspect/,
  * then bag.describe {item, text, path}.
  */
 import fs from 'node:fs';
@@ -18,6 +18,10 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let MODE_FILE = path.join(ROOT, '.ojihan-run', 'mode');
+let comfyMode = () => {
+  try { return fs.readFileSync(MODE_FILE, 'utf8').trim() === 'comfy'; } catch { return false; }
+};
 let port = Number(process.env.OJIHAN_DBG_PORT) || 8783;
 let a = process.argv.slice(2);
 let o = {};
@@ -51,12 +55,30 @@ if (refEntry) {
   refs = [refFile];
 }
 
-let prompt = [
+let subject = [item.name, item.note].filter(Boolean).join(', ');
+let t2iPrompt = [
+  'masterpiece, best quality, highly detailed, realistic, photo, close-up, product photo',
+  subject,
+  o.prompt,
+  'object focus, fills the frame, soft indoor lighting, neutral background, no humans',
+].filter(Boolean).join(', ');
+let editPrompt = [
   `A close-up photo of ${item.name}${item.note ? ` (${item.note})` : ''}.`,
-  refEntry ? 'The very same object as in the reference image: same wear, colours, text and details.' : '',
+  'The very same object as in the reference image: same wear, colours, text and details.',
   o.prompt,
   'Realistic smartphone photo, soft indoor light, the object fills the frame, no people.',
 ].filter(Boolean).join(' ');
+let prompt;
+if (comfyMode()) {
+  prompt = refEntry ? editPrompt : t2iPrompt;
+} else {
+  prompt = [
+    `A close-up photo of ${item.name}${item.note ? ` (${item.note})` : ''}.`,
+    refEntry ? 'The very same object as in the reference image: same wear, colours, text and details.' : '',
+    o.prompt,
+    'Realistic smartphone photo, soft indoor light, the object fills the frame, no people.',
+  ].filter(Boolean).join(' ');
+}
 
 let vpath = `closet/inspect/${randomUUID()}.png`;
 console.log(JSON.stringify({
@@ -69,6 +91,6 @@ console.log(JSON.stringify({
   apply: {
     vfs_path: vpath,
     text: o.text || '',
-    note: `After Imagine: POST /rpc vfs.putBlob {path:"${vpath}", base64, mime}, then bag.describe {item:"${o.item}", text:${JSON.stringify(o.text || '')}, path:"${vpath}"}`,
+    note: `After generation: POST /rpc vfs.putBlob {path:"${vpath}", base64, mime}, then bag.describe {item:"${o.item}", text:${JSON.stringify(o.text || '')}, path:"${vpath}"}`,
   },
 }));
