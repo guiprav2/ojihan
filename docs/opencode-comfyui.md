@@ -69,9 +69,10 @@ it in this mode. The agent is told that image generation is automatic.
 
 The game has two genuinely different image jobs:
 
-- **Text-to-image** (`ojihan-base.json`): new-game avatar, player portrait, NPC
-  portraits. These are SDXL/Danbooru-tag prompts. The base model is an anime
-  checkpoint.
+- **Text-to-image** (`ojihan-base-turbo.json`): new-game avatar, player portrait,
+  NPC portraits. These are SDXL/Danbooru-tag prompts. The base model is an anime
+  checkpoint with the Anima-2.9B turbo LoRA, 8 steps, and CFG 1.
+  `ojihan-base.json` remains as the slower 30-step/CFG 5 fallback.
 - **Image edit** (`ojihan-edit.json`): phone photos, refinements, mirror/outfit
   images, and the player's wardrobe base. These carry 1–2 references and use
   full natural-language instructions. Qwen-Image-Edit preserves the character
@@ -162,7 +163,12 @@ the loader node in the workflow.
 | `One obsession_anima29B_v2.safetensors` | `models/diffusion_models` (or `unet`) | `UNETLoader` | base t2i | ~5.8 GB |
 | `qwen_3_06b_base.safetensors` | `models/text_encoders` | `CLIPLoader` (`type: stable_diffusion`) | base t2i | ~1.2 GB |
 | `Qwen_Image-VAE.safetensors` | `models/vae` | `VAELoader` | base t2i | ~250 MB |
+| `Anima-2.9B_Turbo-BF16.safetensors` | `models/loras` | `LoadLoraModel` | base t2i | ~150 MB |
 | `Qwen-Rapid-AIO-NSFW-v23.safetensors` | `models/checkpoints` | `CheckpointLoaderSimple` | edit | ~28 GB |
+
+The turbo LoRA is applied model-only at strength 1 before the KSampler. It is the
+default base workflow; the non-turbo base is still available by setting
+`OJIHAN_COMFY_BASE=comfy-workflows/ojihan-base.json`.
 
 The Qwen checkpoint is an all-in-one Qwen-Image-Edit 2511 merge (Lightning
 8-step + edit LoRA baked in); it is an **edit** model, not a text-to-image model.
@@ -178,29 +184,36 @@ ojihan:
   diffusion_models: diffusion_models
   text_encoders: text_encoders
   vae: vae
+  loras: loras
 ```
 
 ### Nodes / custom nodes
 
 The workflows use core ComfyUI nodes only, including
 `TextEncodeQwenImageEditPlus`, `SaveImageAdvanced`, `UNETLoader`, `CLIPLoader`,
-`CheckpointLoaderSimple`, `KSampler`, `EmptyLatentImage`, `VAEDecode`,
-`ConditioningZeroOut`, `CLIPTextEncode`, and `LoadImage`.
+`CheckpointLoaderSimple`, `LoadLoraModel`, `KSampler`, `EmptyLatentImage`,
+`VAEDecode`, `ConditioningZeroOut`, `CLIPTextEncode`, and `LoadImage`.
 
 If a node is missing, update ComfyUI; 0.46.0 is known to have these. No custom
-node pack is required for the two workflows as shipped.
+node pack is required for the workflows as shipped.
 
 ### Workflow files
 
 Both are **API-format** workflows (`Save (API Format)`), not UI-format exports.
 
-- [`comfy-workflows/ojihan-base.json`](../comfy-workflows/ojihan-base.json)
+- [`comfy-workflows/ojihan-base-turbo.json`](../comfy-workflows/ojihan-base-turbo.json)
+  — the default base workflow.
   - `UNETLoader` / `CLIPLoader` / `VAELoader` for the base model.
-  - Positive `CLIPTextEncode`; negative `CLIPTextEncode` with the prepared
-    quality/anatomy negatives.
-  - `KSampler`: 30 steps, CFG 5, `euler_ancestral`, `simple`.
-  - `EmptyLatentImage` supplies width/height.
+  - `LoadLoraModel` applies `Anima-2.9B_Turbo-BF16` model-only at strength 1
+    before the KSampler.
+  - Positive `CLIPTextEncode`; negative `ConditioningZeroOut` (no negative
+    prompt).
+  - `KSampler`: 8 steps, CFG 1, `euler`, `simple`.
+  - `EmptyLatentImage` supplies width/height and the batch size.
   - `SaveImageAdvanced` writes `ojihan/base`.
+- [`comfy-workflows/ojihan-base.json`](../comfy-workflows/ojihan-base.json) —
+  the slower fallback: 30 steps, CFG 5, `euler_ancestral`, a real negative
+  prompt. Use `OJIHAN_COMFY_BASE=comfy-workflows/ojihan-base.json` to select it.
 - [`comfy-workflows/ojihan-edit.json`](../comfy-workflows/ojihan-edit.json)
   - `CheckpointLoaderSimple` for the Qwen AIO checkpoint.
   - Three `LoadImage` nodes wired into
@@ -285,7 +298,8 @@ fresh session can continue from the save.
 
 ## Tested
 
-- Base workflow: 1008×1512 PNG, `base_00001.png`, anime portrait.
+- Turbo base workflow: 8 steps at CFG 1, 1008×1512 PNG, `base_00001.png`.
+  Tested with one batch of four and with `n=5` (4 + 1) on a 16 GB card.
 - Edit workflow: 1008×1512 PNG, `edit_00001.png`; a reference portrait was
   changed to a full-body mirror selfie in a cream sweater and navy skirt while
   keeping the face, hair, and style.
@@ -293,8 +307,9 @@ fresh session can continue from the save.
 
 The base model can produce a feminine character from a generic `1boy` prompt.
 The game's real prompt includes `femboy`/`androgynous`/the player's tags; if the
-result still leans feminine, tune the negative prompt in the base workflow (node
-14) or strengthen the tags.
+result still leans feminine, strengthen the tags. The turbo base uses
+`ConditioningZeroOut`, so it has no negative prompt; the fallback base workflow
+still has its quality/anatomy negative.
 
 ## Limitations
 

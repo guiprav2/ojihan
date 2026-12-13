@@ -41,7 +41,7 @@ let STATE_PATH = process.env.OJIHAN_COMFY_STATE || path.join(DBG, 'comfy-bridge-
 let DBG_PORT = Number(process.env.OJIHAN_DBG_PORT || 8783);
 let DBG_URL = `http://127.0.0.1:${DBG_PORT}`;
 let COMFY = (process.env.OJIHAN_COMFY_URL || 'http://127.0.0.1:8188').replace(/\/$/, '');
-let BASE_WF = process.env.OJIHAN_COMFY_BASE || path.join(ROOT, 'comfy-workflows', 'ojihan-base.json');
+let BASE_WF = process.env.OJIHAN_COMFY_BASE || path.join(ROOT, 'comfy-workflows', 'ojihan-base-turbo.json');
 let EDIT_WF = process.env.OJIHAN_COMFY_EDIT || path.join(ROOT, 'comfy-workflows', 'ojihan-edit.json');
 let JOB_TIMEOUT_MS = Number(process.env.OJIHAN_COMFY_TIMEOUT_MS || 540000);
 let POLL_MS = Number(process.env.OJIHAN_COMFY_POLL_MS || 500);
@@ -157,7 +157,7 @@ function bodyPrompt(appearance) {
 }
 
 /** Patch prompt, size, seed, and reference images by node class, not by hardcoded node ids. */
-function patchWorkflow(wf, { prompt, width, height, seed, refs = [] }) {
+function patchWorkflow(wf, { prompt, width, height, seed, refs = [], batchSize = 1 }) {
   let entries = Object.entries(wf);
   let sampler = entries.find(([, v]) => v?.class_type === 'KSampler')?.[1];
   let latent = entries.find(([, v]) => v?.class_type === 'EmptyLatentImage' || v?.class_type === 'EmptySD3LatentImage')?.[1];
@@ -206,7 +206,7 @@ function patchWorkflow(wf, { prompt, width, height, seed, refs = [] }) {
 
   latent.inputs.width = width;
   latent.inputs.height = height;
-  latent.inputs.batch_size = 1;
+  latent.inputs.batch_size = Math.max(1, Number(batchSize) || 1);
   sampler.inputs.seed = seed;
 }
 
@@ -278,7 +278,7 @@ async function fail(id, error) {
 async function processJob(job) {
   let id = job.id;
   let isBody = job.apply === 'body';
-  let n = isBody ? 1 : [1, 2, 4].includes(Number(job.n)) ? Number(job.n) : 1;
+  let n = isBody ? 1 : Math.max(1, Math.min(8, Math.round(Number(job.n) || 1)));
   let have = isBody ? 0 : Math.max(0, Number(job.have) || 0);
   let need = Math.max(0, n - have);
   if (!need) return;
@@ -297,23 +297,51 @@ async function processJob(job) {
   let deadline = Date.now() + JOB_TIMEOUT_MS;
   let buffers = [];
 
-  for (let i = 0; i < need; i++) {
-    if (Date.now() > deadline) throw new Error('image generation deadline reached');
-    let wf = JSON.parse(template);
-    patchWorkflow(wf, {
-      prompt: String(job.prompt || ''),
-      width,
-      height,
-      seed: randomInt(0, 2147483647),
-      refs: uploaded,
-    });
-    let promptId = await submit(wf);
-    log(`${id}: queued ${edit ? 'edit' : 'base'} ${width}x${height}${uploaded.length ? ` refs=${uploaded.length}` : ''} (${promptId})`);
-    let images = await waitForImages(promptId, deadline);
-    let got = await fetchImages(images);
-    if (!got.length) throw new Error('ComfyUI produced no images');
-    buffers.push(...got);
-    log(`${id}: ${edit ? 'edit' : 'base'} ${width}x${height} ${i + 1}/${need} (${promptId})`);
+  // The turbo base model can hold four 1.5 MP images in one batch. Keep the
+  // edit workflow sequential; reference conditioning is much heavier.
+  if (!edit && !isBody && need > 1) {
+    let left = need;
+    let chunks = Math.ceil(need / 4);
+    for (let c = 0; c < chunks; c++) {
+      if (Date.now() > deadline) throw new Error('image generation deadline reached');
+      let size = Math.min(4, left);
+      let wf = JSON.parse(template);
+      patchWorkflow(wf, {
+        prompt: String(job.prompt || ''),
+        width,
+        height,
+        seed: randomInt(0, 2147483647),
+        refs: [],
+        batchSize: size,
+      });
+      let promptId = await submit(wf);
+      log(`${id}: queued base batch x${size} ${width}x${height} (${promptId})`);
+      let images = await waitForImages(promptId, deadline);
+      let got = await fetchImages(images);
+      if (got.length < size) throw new Error(`ComfyUI produced ${got.length} images, expected ${size}`);
+      buffers.push(...got.slice(0, size));
+      left -= size;
+      log(`${id}: base batch x${size} ${width}x${height} (${promptId})`);
+    }
+  } else {
+    for (let i = 0; i < need; i++) {
+      if (Date.now() > deadline) throw new Error('image generation deadline reached');
+      let wf = JSON.parse(template);
+      patchWorkflow(wf, {
+        prompt: String(job.prompt || ''),
+        width,
+        height,
+        seed: randomInt(0, 2147483647),
+        refs: uploaded,
+      });
+      let promptId = await submit(wf);
+      log(`${id}: queued ${edit ? 'edit' : 'base'} ${width}x${height}${uploaded.length ? ` refs=${uploaded.length}` : ''} (${promptId})`);
+      let images = await waitForImages(promptId, deadline);
+      let got = await fetchImages(images);
+      if (!got.length) throw new Error('ComfyUI produced no images');
+      buffers.push(...got);
+      log(`${id}: ${edit ? 'edit' : 'base'} ${width}x${height} ${i + 1}/${need} (${promptId})`);
+    }
   }
 
   if (isBody) {

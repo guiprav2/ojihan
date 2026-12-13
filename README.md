@@ -106,8 +106,12 @@ ComfyUI server at `http://127.0.0.1:8188` (override with
 `OJIHAN_COMFY_URL`). `run-opencode-comfyui.sh` writes the host toggle `.ojihan-run/mode` and
 starts the bridge; `--stop` removes it.
 
-- No reference images → `comfy-workflows/ojihan-base.json` (SDXL/Danbooru-tag
-  text-to-image; new-game, player, and NPC portraits).
+- No reference images → `comfy-workflows/ojihan-base-turbo.json` (SDXL/Danbooru-
+  tag text-to-image; new-game, player, and NPC portraits). It applies
+  `Anima-2.9B_Turbo-BF16` model-only at strength 1, uses 8 steps at CFG 1, has
+  no negative prompt, and batches up to four candidates at once (`n=5` → 4 + 1).
+  The older 30-step base remains available via
+  `OJIHAN_COMFY_BASE=comfy-workflows/ojihan-base.json`.
 - One to three references → `comfy-workflows/ojihan-edit.json` (Qwen
   full-sentence image edit; phone, mirror, refinements, wardrobe base).
 - Keep the styles separate: **all text-to-image prompts are SDXL/Danbooru
