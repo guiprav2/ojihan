@@ -297,12 +297,13 @@ async function main() {
         return res.end(bytes);
       }
       // Picture candidates (new-game portrait, phone photos, mirror): queue for the image bridge.
-      // POST /portrait {prompt, n: 1|2|4, kind?, aspect?, refs?: [data URL], ref?: data URL} → {images: [data URLs]}
+      // POST /portrait {prompt, n: 1..8, kind?, aspect?, refs?: [data URL], ref?: data URL} → {images: [data URLs]}
+      // The bridge batches base t2i requests four at a time; n=5 becomes 4+1.
       // With refs (the player's portrait) the harness should image_edit so the photo shows the same person.
       if (url.pathname === '/portrait' && req.method === 'POST') {
         if (!allowedOrigin(req.headers.origin)) return json(401, { error: 'unauthorized' });
         let body = JSON.parse((await readBody(req)) || '{}');
-        let n = [1, 2, 4].includes(Number(body.n)) ? Number(body.n) : 1;
+        let n = Math.max(1, Math.min(8, Math.round(Number(body.n) || 1)));
         let prompt = String(body.prompt || '').slice(0, 4000);
         if (!prompt.trim()) return json(400, { error: 'prompt required' });
         let kind = String(body.kind || 'portrait').slice(0, 40);
